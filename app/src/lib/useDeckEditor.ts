@@ -507,6 +507,30 @@ export function useDeckEditor(initial?: DeckDetail, training?: PositionTraining)
     });
   }, []);
 
+  const moveStarter = useCallback((slot: string, targetIndex: number) => {
+    setRoster((prev) => {
+      const slots = pitcherSlotsFor(prev.starterCount, 0, 0);
+      const source = slots.indexOf(slot);
+      if (source < 0 || source === targetIndex || !Number.isInteger(targetIndex) ||
+        targetIndex < 0 || targetIndex >= slots.length) return prev;
+
+      const ordered = slots.map((key) => prev.players[key]);
+      ordered.splice(targetIndex, 0, ...ordered.splice(source, 1));
+      const players = { ...prev.players };
+      ordered.forEach((player, index) => {
+        const nextSlot = slots[index];
+        if (player.slot === nextSlot) return;
+        players[nextSlot] = {
+          ...player,
+          slot: nextSlot,
+          pitcherSlot: index + 1,
+          statsSlot: player.statsSlot ?? (player.stats ? player.slot : undefined),
+        };
+      });
+      return { ...prev, players };
+    });
+  }, []);
+
   const moveReliever = useCallback((slot: string, targetRole: BullpenLane, targetIndex: number) => {
     setRoster((prev) => {
       const rows = relieverSlotsFor(prev.relieverCount).map((relieverSlot) => {
@@ -774,6 +798,7 @@ export function useDeckEditor(initial?: DeckDetail, training?: PositionTraining)
     players,
     updatePlayer,
     moveBattingOrder,
+    moveStarter,
     moveReliever,
     needsStarterConversion,
     convertStarter,

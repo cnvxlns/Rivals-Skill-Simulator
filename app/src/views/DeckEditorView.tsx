@@ -34,8 +34,8 @@ import {
 } from '../types';
 import BaseballField, { fieldRatio } from '../components/BaseballField';
 import BattingOrderLane from '../components/BattingOrderLane';
-import BullpenRoleLane, { pitcherCardGrid } from '../components/BullpenRoleLane';
-import PitcherCard from '../components/PitcherCard';
+import BullpenRoleLane from '../components/BullpenRoleLane';
+import StarterRotationLane from '../components/StarterRotationLane';
 import DeckPlayerRankingSection from './DeckPlayerRankingSection';
 import DeckImportCard from './DeckImportCard';
 import DeckPlayerEditor from './DeckPlayerEditor';
@@ -148,7 +148,6 @@ export default function DeckEditorView({
     setPlayerPanel('PLAYER');
     setEditing(slot);
   };
-  const [rotationWidth, setRotationWidth] = useState(0);
   const [starterConversionSlot, setStarterConversionSlot] = useState('');
   // 야구장 칸의 실제 크기. 칩을 픽셀로 놓아야 가장자리에서 칸 밖으로 삐져나가지 않는다.
   const [fieldBox, setFieldBox] = useState({ width: 0, height: 0 });
@@ -278,7 +277,6 @@ export default function DeckEditorView({
   );
 
   const starterSlots = editor.pitcherSlots.filter((s) => s.startsWith('SP'));
-  const { cardWidth: starterCardWidth } = pitcherCardGrid(rotationWidth, spacing.sm);
   const conversionSlots = editor.starterCount > 5
     ? starterSlots
     : editor.pitcherSlots.filter((slot) => slot.startsWith('RP'));
@@ -440,19 +438,11 @@ export default function DeckEditorView({
         ) : null}
 
         <SectionCard title={t(PART_LABEL_KEYS.ROTATION)}>
-          <View
-            onLayout={({ nativeEvent: { layout } }) => setRotationWidth(layout.width)}
-            style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}
-          >
-            {rotationWidth > 0 ? starterSlots.map((slot) => (
-              <PitcherCard
-                key={slot}
-                {...pitcherCardData(slot)}
-                style={{ width: starterCardWidth }}
-                onPress={() => openPlayer(slot)}
-              />
-            )) : null}
-          </View>
+          <StarterRotationLane
+            rows={starterSlots.map(pitcherCardData)}
+            onMove={editor.moveStarter}
+            onPress={openPlayer}
+          />
         </SectionCard>
 
         <SectionCard title={t(PART_LABEL_KEYS.BULLPEN)}>

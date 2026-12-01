@@ -1,7 +1,7 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import { PanResponder, Pressable, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { useTranslation } from '../lib/i18n';
 import {
   CHASE_AGGRESSIVE_MIN,
@@ -14,6 +14,7 @@ import type { TranslationKey } from '../locales/strings';
 import { useAppTheme } from '../theme/useTheme';
 import { BullpenTactic, RelieverRole, type ChaseTactic, type WinTactic } from '../types';
 
+import { DragHandle, MOVE_CONTROL_SIZE, pitcherCardGrid, StepButton } from './PitcherMoveControls';
 import PitcherCard, { PITCHER_CARD_HEIGHT, type PitcherCardData } from './PitcherCard';
 
 export const RELIEVER_ROLE_KEYS = {
@@ -69,13 +70,6 @@ type MoveTarget = {
 
 const CLOSERS = 'CLOSERS';
 const LANES = [...RELIEVER_ROLES, CLOSERS] as const;
-const MOVE_CONTROL_SIZE = 32;
-
-export function pitcherCardGrid(width: number, gap: number) {
-  const columns = width >= 740 ? 5 : width >= 370 ? 2 : 1;
-  return { columns, cardWidth: (width - (columns - 1) * gap) / columns };
-}
-
 type Lane = {
   role: (typeof LANES)[number];
   left: number;
@@ -96,8 +90,6 @@ type Drag = {
   laneWidth: number;
   pitch: number;
 };
-
-const webHandleStyle = { touchAction: 'none', userSelect: 'none', cursor: 'grab' } as object;
 
 export default function BullpenRoleLane({
   rows,
@@ -333,75 +325,6 @@ export default function BullpenRoleLane({
         }) : null}
       </View>
     </View>
-  );
-}
-
-function DragHandle({
-  label,
-  onStart,
-  onMove,
-  onFinish,
-}: {
-  label: string;
-  onStart: () => void;
-  onMove: (dx: number, dy: number) => void;
-  onFinish: (commit: boolean) => void;
-}) {
-  const { colors, typography } = useAppTheme();
-  const latest = useRef({ onStart, onMove, onFinish });
-  latest.current = { onStart, onMove, onFinish };
-  const [responder] = useState(() => PanResponder.create({
-    onStartShouldSetPanResponder: () => true,
-    onPanResponderTerminationRequest: () => false,
-    onPanResponderGrant: () => latest.current.onStart(),
-    onPanResponderMove: (_, gesture) => latest.current.onMove(gesture.dx, gesture.dy),
-    onPanResponderRelease: () => latest.current.onFinish(true),
-    onPanResponderTerminate: () => latest.current.onFinish(false),
-  }));
-
-  return (
-    <View
-      {...responder.panHandlers}
-      accessibilityLabel={label}
-      style={[
-        { width: MOVE_CONTROL_SIZE, height: MOVE_CONTROL_SIZE, justifyContent: 'center', alignItems: 'center' },
-        webHandleStyle,
-      ]}
-    >
-      <Text style={{ ...typography.card, color: colors.secondaryText }}>⠿</Text>
-    </View>
-  );
-}
-
-function StepButton({
-  symbol,
-  label,
-  disabled,
-  onPress,
-}: {
-  symbol: string;
-  label: string;
-  disabled: boolean;
-  onPress: () => void;
-}) {
-  const { colors, typography } = useAppTheme();
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityState={{ disabled }}
-      disabled={disabled}
-      onPress={onPress}
-      style={({ pressed }) => ({
-        width: MOVE_CONTROL_SIZE,
-        height: MOVE_CONTROL_SIZE,
-        justifyContent: 'center',
-        alignItems: 'center',
-        opacity: disabled ? 0.35 : pressed ? 0.75 : 1,
-      })}
-    >
-      <Text style={{ ...typography.label, color: colors.secondaryText }}>{symbol}</Text>
-    </Pressable>
   );
 }
 

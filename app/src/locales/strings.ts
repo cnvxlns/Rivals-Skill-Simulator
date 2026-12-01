@@ -393,6 +393,8 @@ export const strings = {
   deck_section_lineup: '주전',
   deck_section_bench: '후보',
   deck_section_rotation: '선발진',
+  deck_rotation_move_hint: '⠿ 손잡이를 끌거나 ▲·▼ 버튼을 눌러 선발 순서를 바꾸세요.',
+  deck_rotation_move_label: '선발 순서 이동',
   deck_section_bullpen: '불펜진',
   deck_score_title: '종합 점수',
   deck_score_details: '점수 산정 내역',

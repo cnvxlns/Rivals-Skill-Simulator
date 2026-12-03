@@ -163,6 +163,26 @@ class TeamBuffResolverTest {
     }
 
     @Test
+    fun `핸들바 히어로는 받는 선수의 6회 이후 출전 비중으로 버프를 계산한다`() {
+        val result = resolver().resolve(
+            roster(player("RP1", "HOF_052" to 6), player("CP2", "HOF_052" to 5)).copy(closerCount = 2),
+            PositionTraining.EMPTY,
+        )
+
+        assertThat(result.forPlayer("C")).containsExactlyInAnyOrderEntriesOf(mapOf("파워" to 0.35, "정확" to 0.35))
+        assertThat(result.forPlayer("SP1")).containsExactlyInAnyOrderEntriesOf(mapOf("구위" to 0.22, "변화" to 0.22))
+        assertThat(result.forPlayer("RP1")).containsExactlyInAnyOrderEntriesOf(mapOf("구위" to 0.97, "변화" to 0.97))
+        assertThat(result.forPlayer("CP2")).containsExactlyInAnyOrderEntriesOf(mapOf("구위" to 1.0, "변화" to 1.0))
+        assertThat(result.forPlayer("BENCH1")).isEmpty()
+        val sources = result.sources.associateBy { it.scope }
+        assertThat(result.sources).hasSize(2).allSatisfy { assertThat(it.slot).isEqualTo("CP2") }
+        assertThat(sources.getValue(TeamBuffSkill.Scope.BATTER).stats)
+            .containsExactlyInAnyOrderEntriesOf(mapOf("파워" to 1.0, "정확" to 1.0))
+        assertThat(sources.getValue(TeamBuffSkill.Scope.PITCHER).stats)
+            .containsExactlyInAnyOrderEntriesOf(mapOf("구위" to 1.0, "변화" to 1.0))
+    }
+
+    @Test
     fun `팀 버프 행은 보유자 본인의 효과에 들어 있지 않다`() {
         // 계산기와 점수표는 본인 효과만 채점한다. 팀 효과가 효과행에도 있으면 거기서 보유자 점수로 잡힌다.
         for ((skillId, buffs) in deckData.teamBuffSkills) {
@@ -223,7 +243,7 @@ class TeamBuffResolverTest {
     fun `팀 버프 표가 팀 전체 효과를 가진 스킬을 모두 덮는다`() {
         assertThat(deckData.teamBuffSkills.keys).containsExactlyInAnyOrder(
             "HOF_012", "HOF_031", "WBC_005", "WBC_011", "M_014", "G_027",
-            "M_006", "M_026", "G_041", "HOF_003", "HOF_021", "BLACK_027",
+            "M_006", "M_026", "G_041", "HOF_003", "HOF_021", "BLACK_027", "HOF_052",
         )
         assertThat(deckData.teamBuffSkills.values.flatten())
             .allSatisfy { assertThat(it.scope).isIn(*TeamBuffSkill.Scope.entries.toTypedArray()) }

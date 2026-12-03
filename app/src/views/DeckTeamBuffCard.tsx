@@ -32,7 +32,7 @@ export default function DeckTeamBuffCard({ buffs }: { buffs: DeckTeamBuff[] }) {
         ) : (
           buffs.map((buff) => (
             <View
-              key={`${buff.slot}-${buff.skillId}`}
+              key={`${buff.slot}-${buff.skillId}-${buff.scope}`}
               style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}
             >
               <Text style={{ ...typography.label, color: colors.muted, width: 56 }}>{buff.slot}</Text>

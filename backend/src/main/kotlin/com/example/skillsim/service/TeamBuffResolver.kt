@@ -26,25 +26,44 @@ internal class TeamBuffResolver(
     private val findSkill: (String) -> ScoreSkill?,
 ) {
 
-    /**
-     * @param stats 대상별 능력치 증가. @param sources 누가 무엇을 주는지.
-     */
+    /** 회차 제한이 있는 버프의 출전 비중은 받는 선수의 역할을 기준으로 계산한다. */
     data class Result(
         val batter: Map<String, Double>,
         val pitcher: Map<String, Double>,
         val sources: List<Source>,
+        val timedBuffs: List<TimedBuff> = emptyList(),
     ) {
-        fun forPlayer(slot: String): Map<String, Double> = when {
-            DeckRules.isPitcher(slot) -> pitcher
-            // 후보는 받지 않는다. 라인업에 등록된 타자가 아니다.
-            DeckRules.isLineup(slot) -> batter
-            else -> emptyMap()
+        fun forPlayer(slot: String): Map<String, Double> {
+            val scope = when {
+                DeckRules.isPitcher(slot) -> TeamBuffSkill.Scope.PITCHER
+                DeckRules.isLineup(slot) -> TeamBuffSkill.Scope.BATTER
+                else -> return emptyMap()
+            }
+            val base = if (scope == TeamBuffSkill.Scope.PITCHER) pitcher else batter
+            val timed = timedBuffs.filter { it.scope == scope }
+            if (timed.isEmpty()) return base
+
+            val probabilities = ScoreCalculator.conditionProbabilitiesForPosition(DeckRules.positionForSlot(slot))
+            val calculator = ScoreCalculator()
+            val result = base.toMutableMap()
+            for (buff in timed) {
+                val amount = buff.amount * calculator.conditionProbability(buff.condition, probabilities)
+                if (amount != 0.0) result.merge(buff.stat, amount, Double::plus)
+            }
+            return result
         }
 
         companion object {
             val EMPTY = Result(emptyMap(), emptyMap(), emptyList())
         }
     }
+
+    data class TimedBuff(
+        val scope: TeamBuffSkill.Scope,
+        val stat: String,
+        val condition: String,
+        val amount: Double,
+    )
 
     data class Source(
         val slot: String,
@@ -75,30 +94,43 @@ internal class TeamBuffResolver(
 
         val batter = LinkedHashMap<String, Double>()
         val pitcher = LinkedHashMap<String, Double>()
+        val timedBuffs = ArrayList<TimedBuff>()
         val sources = ArrayList<Source>()
         for ((skillId, holder) in best) {
             val (player, level) = holder
             val buffs = teamBuffSkills.getValue(skillId)
-            val given = LinkedHashMap<String, Double>()
+            val givenByScope = LinkedHashMap<TeamBuffSkill.Scope, MutableMap<String, Double>>()
             for (buff in buffs) {
-                val amount = buff.at(level) * conditionFactor(buff.condition, player)
+                val (recipientConditions, holderConditions) = splitConditions(buff.condition)
+                val amount = buff.at(level) * conditionFactor(holderConditions.joinToString("+"), player)
                 if (amount == 0.0) continue
-                val target = if (buff.scope == TeamBuffSkill.Scope.BATTER) batter else pitcher
-                target.merge(buff.stat, amount, Double::plus)
+                if (recipientConditions.isEmpty()) {
+                    val target = if (buff.scope == TeamBuffSkill.Scope.BATTER) batter else pitcher
+                    target.merge(buff.stat, amount, Double::plus)
+                } else {
+                    timedBuffs += TimedBuff(buff.scope, buff.stat, recipientConditions.joinToString("+"), amount)
+                }
+                val given = givenByScope.getOrPut(buff.scope) { LinkedHashMap() }
                 given.merge(buff.stat, amount, Double::plus)
             }
-            if (given.isEmpty()) continue
-            sources += Source(
-                slot = player.slot,
-                skillId = skillId,
-                skillName = findSkill(skillId)?.name ?: skillId,
-                level = level,
-                scope = buffs.first().scope,
-                stats = given,
-            )
+            for ((scope, stats) in givenByScope) {
+                sources += Source(
+                    slot = player.slot,
+                    skillId = skillId,
+                    skillName = findSkill(skillId)?.name ?: skillId,
+                    level = level,
+                    scope = scope,
+                    stats = stats,
+                )
+            }
         }
-        return Result(batter, pitcher, sources)
+        return Result(batter, pitcher, sources, timedBuffs)
     }
+
+    private val inningStart = Regex("[1-9]회이후")
+
+    private fun splitConditions(condition: String): Pair<List<String>, List<String>> =
+        condition.split("+").map(String::trim).partition(inningStart::matches)
 
     /** 보유자의 자리와 경기 상황을 본다. 모드 OR·자리 게이트는 개인 효과와 같은 규칙이다. */
     private fun conditionFactor(condition: String, player: DeckPlayer): Double {
@@ -118,7 +150,9 @@ internal class TeamBuffResolver(
      */
     private fun givesFrom(player: DeckPlayer, buffs: List<TeamBuffSkill>): Boolean {
         // 자리 게이트를 만족하지 않는 보유자가 최고 레벨 중복 제거에서 다른 보유자를 가리지 않는다.
-        if (buffs.none { conditionFactor(it.condition, player) > 0.0 }) return false
+        if (buffs.none { conditionFactor(splitConditions(it.condition).second.joinToString("+"), player) > 0.0 }) {
+            return false
+        }
         val required = buffs.firstNotNullOfOrNull { it.requiresSlot } ?: return true
         return player.slot == required
     }

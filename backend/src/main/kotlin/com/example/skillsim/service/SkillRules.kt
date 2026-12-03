@@ -70,6 +70,9 @@ internal object SkillRules {
     }
 
     fun maxLevel(skill: ScoreSkill): Int {
+        // 사고방지는 능력치 효과 행 없이도 실투 확률 감소량이 D부터 S4까지 증가한다.
+        if (skill.skillKey == "I_010") return gradeLadder(skill.cardType).size
+
         val valueCount = skill.effects
             .maxOfOrNull { effect ->
                 if (effect.values.isBlank()) 1 else effect.values.split("/").size

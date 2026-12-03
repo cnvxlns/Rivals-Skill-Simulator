@@ -92,6 +92,12 @@ class DeckDataLoader : CommandLineRunner {
             val key = StatGrowthKey(row[0].uppercase(), row[1].uppercase(), row[2])
             out[key] = StatGrowth(key, baseLevel, values)
         }
+        // 슈프림 모먼트는 모먼트 기본형의 성장 수치를 공유한다.
+        val momentRows = out.values.filter { it.key.cardGrade == "MOMENT" && it.key.cardVariant == "NONE" }
+        for (row in momentRows) {
+            val key = row.key.copy(cardGrade = "SUPREME_MOMENT")
+            out[key] = row.copy(key = key)
+        }
         return out
     }
 

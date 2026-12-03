@@ -132,16 +132,17 @@ class DeckService private constructor(
     fun get(id: Long, userId: Long, includeBreakdown: Boolean = false): DeckDetailResponse {
         val deck = deckRepository.findByIdAndUser(id, userId) ?: throw notFound()
         // 저장된 total_score를 믿지 않고 지금 기준으로 다시 계산한다.
-        return deck.toDetail(deckScoreService.score(deck.roster, includeBreakdown, trainingOf(userId)))
+        return deck.toDetail(scoreIfComplete(deck.roster, userId, includeBreakdown))
     }
 
     fun scoreOf(id: Long, userId: Long, includeBreakdown: Boolean = false): DeckScoreResponse {
         val deck = deckRepository.findByIdAndUser(id, userId) ?: throw notFound()
-        return deckScoreService.score(deck.roster, includeBreakdown, trainingOf(userId))
+        return scoreIfComplete(deck.roster, userId, includeBreakdown)
+            ?: throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Complete the lineup before scoring it.")
     }
 
     fun create(request: DeckSaveRequest?, userId: Long): DeckDetailResponse {
-        val roster = validate(request)
+        val roster = validate(request, allowIncompleteSkills = true)
         val name = requireName(request?.name)
         if (deckRepository.countByUser(userId) >= Deck.MAX_PER_USER) {
             throw ResponseStatusException(
@@ -149,9 +150,9 @@ class DeckService private constructor(
                 "You can keep at most ${Deck.MAX_PER_USER} decks.",
             )
         }
-        val score = deckScoreService.score(roster, training = trainingOf(userId))
+        val score = scoreIfComplete(roster, userId)
         val deck = try {
-            deckRepository.create(userId, name, roster, score.total)
+            deckRepository.create(userId, name, roster, score?.total)
         } catch (ex: DuplicateKeyException) {
             throw duplicateName(name)
         }
@@ -159,11 +160,11 @@ class DeckService private constructor(
     }
 
     fun update(id: Long, request: DeckSaveRequest?, userId: Long): DeckDetailResponse {
-        val roster = validate(request)
+        val roster = validate(request, allowIncompleteSkills = true)
         val name = requireName(request?.name)
-        val score = deckScoreService.score(roster, training = trainingOf(userId))
+        val score = scoreIfComplete(roster, userId)
         val deck = try {
-            deckRepository.update(id, userId, name, roster, score.total)
+            deckRepository.update(id, userId, name, roster, score?.total)
         } catch (ex: DuplicateKeyException) {
             throw duplicateName(name)
         } ?: throw notFound()
@@ -174,6 +175,18 @@ class DeckService private constructor(
         if (!deckRepository.delete(id, userId)) {
             throw notFound()
         }
+    }
+
+    private fun scoreIfComplete(
+        roster: DeckRoster,
+        userId: Long,
+        includeBreakdown: Boolean = false,
+    ): DeckScoreResponse? {
+        val hasIncompletePlayer = roster.players.any { player ->
+            !DeckRules.isBench(player.slot) && player.skills.size != CardRules.slotCount(player.cardGrade)
+        }
+        if (hasIncompletePlayer) return null
+        return deckScoreService.score(roster, includeBreakdown, trainingOf(userId))
     }
 
     /** 계정에 저장된 포지션 훈련. 저장한 적이 없으면 빈 설정이다. */
@@ -189,12 +202,12 @@ class DeckService private constructor(
         )
     }
 
-    internal fun validate(request: DeckSaveRequest?): DeckRoster {
+    private fun validate(request: DeckSaveRequest?, allowIncompleteSkills: Boolean = false): DeckRoster {
         if (request == null) {
             throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Deck request is required.")
         }
         return try {
-            validator.validate(request)
+            validator.validate(request, allowIncompleteSkills)
         } catch (ex: IllegalArgumentException) {
             throw ResponseStatusException(HttpStatus.BAD_REQUEST, ex.message ?: "Invalid deck.")
         }
@@ -208,7 +221,7 @@ class DeckService private constructor(
         return trimmed
     }
 
-    private fun Deck.toDetail(score: DeckScoreResponse) = DeckDetailResponse(
+    private fun Deck.toDetail(score: DeckScoreResponse?) = DeckDetailResponse(
         id = id,
         name = name,
         roster = roster,

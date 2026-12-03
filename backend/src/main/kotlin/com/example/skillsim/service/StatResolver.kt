@@ -130,9 +130,8 @@ internal class StatResolver(
     /**
      * 카드 성장 표를 찾는다.
      *
-     * 워크북 표에는 WBC 변형 셋과 슈프림 모먼트가 없다. 같은 등급의 기본형으로, 슈프림
-     * 모먼트는 모먼트로 떨어뜨린다. FA는 따로 있으므로(시그니처와 FA시그니처의 강화가 다르다)
-     * 뭉뚱그리지 않고 먼저 정확히 찾는다.
+     * 카드 변형의 표를 우선 사용하고, 없는 경우 같은 등급의 기본형을 쓴다.
+     * 슈프림 모먼트의 표는 [com.example.skillsim.config.DeckDataLoader]가 모먼트에서 가져온다.
      */
     private fun growth(
         table: Map<StatGrowthKey, StatGrowth>,
@@ -143,14 +142,9 @@ internal class StatResolver(
         if (level == null) return null
         val grade = CardRules.normalizeGrade(player.cardGrade)
         val variant = CardRules.normalizeVariant(player.cardVariant)
-        val candidates = buildList {
-            add(StatGrowthKey(grade, variant, stat))
-            add(StatGrowthKey(grade, "NONE", stat))
-            if (grade == "SUPREME_MOMENT") {
-                add(StatGrowthKey("MOMENT", "NONE", stat))
-            }
-        }
-        val found = candidates.firstNotNullOfOrNull { table[it] } ?: return null
+        val found = table[StatGrowthKey(grade, variant, stat)]
+            ?: table[StatGrowthKey(grade, "NONE", stat)]
+            ?: return null
         return found.at(level).toDouble()
     }
 

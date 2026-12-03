@@ -29,7 +29,7 @@ internal class DeckValidator(
     private val allowedStatNames: () -> Set<String>,
 ) {
 
-    fun validate(request: DeckSaveRequest): DeckRoster {
+    fun validate(request: DeckSaveRequest, allowIncompleteSkills: Boolean = false): DeckRoster {
         val (starterCount, closerCount) = resolvePitcherCounts(request)
 
         val requested = request.players.orEmpty()
@@ -56,7 +56,7 @@ internal class DeckValidator(
         }
 
         val players = requested.mapIndexed { index, player ->
-            toPlayer(player, slots[index])
+            toPlayer(player, slots[index], allowIncompleteSkills)
         }
         validateBattingOrders(players)
         val winTactic = request.winTactic ?: BullpenTactic.DEFAULT
@@ -180,7 +180,7 @@ internal class DeckValidator(
         }
     }
 
-    private fun toPlayer(request: DeckPlayerRequest, slot: String): DeckPlayer {
+    private fun toPlayer(request: DeckPlayerRequest, slot: String, allowIncompleteSkills: Boolean): DeckPlayer {
         // 등급 자리에 예전 단일 cardType이 와도 받아 준다. 변형은 거기서 꺼낸다.
         val rawGrade = request.cardGrade ?: request.cardType
         val (cardGrade, cardVariant) = try {
@@ -199,7 +199,7 @@ internal class DeckValidator(
         val position = resolvePosition(request, slot)
         val battingOrder = resolveBattingOrder(request, slot)
         val relieverRole = resolveRelieverRole(request, slot)
-        val skills = resolveSkills(request, slot, cardGrade, cardVariant, position)
+        val skills = resolveSkills(request, slot, cardGrade, cardVariant, position, allowIncompleteSkills)
         val stats = resolveStats(request.stats, slot)
         val statsSlot = resolveStatsSlot(request, slot)
         validateHands(request, slot)
@@ -297,10 +297,11 @@ internal class DeckValidator(
         cardGrade: String,
         cardVariant: String,
         position: String,
+        allowIncompleteSkills: Boolean,
     ): List<DeckSkillSelection> {
         val requested = request.skills.orEmpty()
         val slotCount = CardRules.slotCount(cardGrade)
-        if (DeckRules.isBench(slot)) {
+        if (DeckRules.isBench(slot) || allowIncompleteSkills) {
             require(requested.size <= slotCount) {
                 "$slot: $cardGrade card can have at most $slotCount skills, but had ${requested.size}."
             }

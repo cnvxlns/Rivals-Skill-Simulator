@@ -432,7 +432,6 @@ export const strings = {
   deck_bullpen_tactic_chase_minimum: '추격조 2명 이상 배치 필요',
   deck_error_load: '라인업을 불러오지 못했습니다.',
   deck_error_save: '라인업을 저장하지 못했습니다.',
-  deck_error_incomplete: '아직 채우지 않은 자리가 있습니다.',
   deck_score_roster_incomplete: '라인업이 아직 완성되지 않았습니다. 편집 탭에서 선수와 스킬을 확인해 주세요.',
   deck_btn_fill_roster: '채우러 가기',
   deck_confirm_delete: '이 라인업을 삭제할까요?',
@@ -464,7 +463,7 @@ export const strings = {
   /* ── 워크북 업로드 ── */
   deck_import_title: '엑셀에서 가져오기',
   deck_import_hint:
-    '덱 관리 워크북(.xlsx)을 올리면 라인업 18자리와 덱 스코어 선택이 그대로 들어옵니다. 저장하지는 않으니 남은 자리를 채운 뒤 저장하세요.',
+    '덱 관리 워크북(.xlsx)을 올리면 라인업 18자리와 덱 스코어 선택이 편집기에 들어옵니다. 나머지 자리를 비워 둔 채 저장할 수 있습니다.',
   deck_import_button: '워크북 올리기',
   deck_import_failed: '워크북을 읽지 못했습니다.',
   deck_import_done: '{n}자리를 채웠습니다.',

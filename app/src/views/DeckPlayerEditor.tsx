@@ -73,6 +73,10 @@ export default function DeckPlayerEditor({
   const bench = isBench(slot);
   const position = positionForSlot(slot, player.position);
   const slotCount = slotCountFor(player.cardGrade);
+  const yearDisabled =
+    player.cardGrade === CardGrade.MOMENT ||
+    player.cardGrade === CardGrade.SUPREME_MOMENT ||
+    player.cardGrade === CardGrade.HOF;
   const variant = (player.cardVariant as CardVariant) ?? CardVariant.NONE;
   const availableVariants = variantsFor(player.cardGrade as CardGrade);
 
@@ -373,6 +377,7 @@ export default function DeckPlayerEditor({
             <View style={{ flexGrow: 1, flexBasis: 120, maxWidth: 200 }}>
               <NumberField
                 label={t('deck_player_year')}
+                disabled={yearDisabled}
                 value={player.year != null ? String(player.year) : ''}
                 onChangeText={(raw) => {
                   const value = parseInt(raw, 10);

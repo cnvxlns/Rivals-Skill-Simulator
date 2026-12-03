@@ -678,7 +678,7 @@ export type DeckDetail = {
   id: number;
   name: string;
   roster: DeckRoster;
-  score: DeckScoreResponse;
+  score: DeckScoreResponse | null;
   createdAt: string;
   updatedAt: string;
 };

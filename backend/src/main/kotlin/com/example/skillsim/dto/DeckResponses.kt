@@ -14,12 +14,12 @@ data class DeckSummaryResponse(
     val updatedAt: String,
 )
 
-/** 상세 조회. 점수는 저장값이 아니라 지금 기준으로 다시 계산한 것이다. */
+/** 상세 조회. 완성된 라인업의 점수는 지금 기준으로 다시 계산한다. */
 data class DeckDetailResponse(
     val id: Long,
     val name: String,
     val roster: DeckRoster,
-    val score: DeckScoreResponse,
+    val score: DeckScoreResponse?,
     val createdAt: String,
     val updatedAt: String,
 )

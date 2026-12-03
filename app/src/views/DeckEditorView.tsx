@@ -486,7 +486,7 @@ export default function DeckEditorView({
             <PrimaryActionButton
               text={t('deck_btn_save')}
               onPress={save}
-              enabled={editor.isComplete && !!editor.name.trim() && !editor.saving}
+              enabled={editor.canSave}
               loading={editor.saving}
             />
             {initial && onDelete ? (

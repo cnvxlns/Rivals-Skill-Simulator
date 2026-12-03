@@ -21,10 +21,10 @@ interface DeckRepository {
     /**
      * @throws org.springframework.dao.DuplicateKeyException 같은 사용자가 같은 이름을 이미 쓰고 있으면.
      */
-    fun create(userId: Long, name: String, roster: DeckRoster, totalScore: Double): Deck
+    fun create(userId: Long, name: String, roster: DeckRoster, totalScore: Double?): Deck
 
     /** @return 없거나 남의 덱이면 null. */
-    fun update(id: Long, userId: Long, name: String, roster: DeckRoster, totalScore: Double): Deck?
+    fun update(id: Long, userId: Long, name: String, roster: DeckRoster, totalScore: Double?): Deck?
 
     /** @return 실제로 지웠으면 true. */
     fun delete(id: Long, userId: Long): Boolean

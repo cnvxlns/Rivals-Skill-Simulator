@@ -442,9 +442,9 @@ export function useDeckEditor(initial?: DeckDetail, training?: PositionTraining)
 
   const brokenSlots = useMemo(() => Object.keys(skillProblems), [skillProblems]);
   // 합이 12가 아니면 자리 수 자체가 26이 아니므로 저장도 채점도 할 수 없다.
-  const isComplete =
-    completedCount === allSlots.length && isPitcherStaffValid &&
-    starterCount === 5 && brokenSlots.length === 0;
+  const isRosterValid = isPitcherStaffValid && starterCount === 5 && brokenSlots.length === 0;
+  const isComplete = isRosterValid && completedCount === allSlots.length;
+  const canSave = isRosterValid && !!name.trim() && !saving;
 
   const updatePlayer = useCallback((slot: string, patch: Partial<DeckPlayer>) => {
     setRoster((prev) => {
@@ -813,6 +813,7 @@ export function useDeckEditor(initial?: DeckDetail, training?: PositionTraining)
     brokenSlots,
     skillProblems,
     isComplete,
+    canSave,
     coordination,
     chooseTier,
     clearTier,

@@ -44,7 +44,7 @@ class JdbcDeckRepository(
         Int::class.java,
     ) ?: 0
 
-    override fun create(userId: Long, name: String, roster: DeckRoster, totalScore: Double): Deck =
+    override fun create(userId: Long, name: String, roster: DeckRoster, totalScore: Double?): Deck =
         jdbc.query(
             """
             insert into decks (user_id, name, body_version, body, total_score)
@@ -60,7 +60,7 @@ class JdbcDeckRepository(
         userId: Long,
         name: String,
         roster: DeckRoster,
-        totalScore: Double,
+        totalScore: Double?,
     ): Deck? = jdbc.query(
         """
         update decks
@@ -82,7 +82,7 @@ class JdbcDeckRepository(
     ) > 0
 
     // 코틀린 String을 jsonb 컬럼에 그대로 넣으면 타입이 맞지 않는다. SQL에서 명시적으로 캐스팅한다.
-    private fun params(userId: Long, name: String, roster: DeckRoster, totalScore: Double) = mapOf(
+    private fun params(userId: Long, name: String, roster: DeckRoster, totalScore: Double?) = mapOf(
         "userId" to userId,
         "name" to name,
         "bodyVersion" to Deck.BODY_VERSION,

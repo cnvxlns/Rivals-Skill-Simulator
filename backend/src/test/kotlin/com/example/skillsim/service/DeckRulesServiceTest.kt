@@ -72,6 +72,10 @@ class DeckRulesServiceTest {
         assertThat(byKey.getValue(Triple("ENHANCEMENT", "SIGNATURE", "NONE")).maxLevel).isEqualTo(20)
         assertThat(byKey.getValue(Triple("TRANSCENDENCE", "SIGNATURE", "NONE")).maxLevel).isEqualTo(9)
         assertThat(byKey.getValue(Triple("TRANSCENDENCE", "HOF", "NONE")).maxLevel).isEqualTo(15)
+        for (track in listOf("ENHANCEMENT", "TRANSCENDENCE")) {
+            assertThat(byKey.getValue(Triple(track, "SUPREME_MOMENT", "NONE")).maxLevel)
+                .isEqualTo(byKey.getValue(Triple(track, "MOMENT", "NONE")).maxLevel)
+        }
 
         // 표가 아예 없는 등급은 내보내지 않는다. 화면이 드롭다운을 열지 않아야 한다.
         assertThat(rules.growth.map { it.cardGrade }).doesNotContain("LIVE", "SEASON", "IMPACT")

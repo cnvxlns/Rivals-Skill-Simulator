@@ -516,10 +516,12 @@ export function NumberField({
   label,
   value,
   onChangeText,
+  disabled = false,
 }: {
   label: string;
   value: string;
   onChangeText: (v: string) => void;
+  disabled?: boolean;
 }) {
   const { colors, radius, controlHeight, tabularNums } = useAppTheme();
   const [focused, setFocused] = useState(false);
@@ -531,6 +533,8 @@ export function NumberField({
       <TextInput
         value={value}
         onChangeText={onChangeText}
+        editable={!disabled}
+        accessibilityState={{ disabled }}
         onFocus={() => setFocused(true)}
         onBlur={() => setFocused(false)}
         keyboardType="numeric"
@@ -542,8 +546,9 @@ export function NumberField({
               borderRadius: radius.control,
               backgroundColor: colors.surfaceVariant,
               borderWidth: 1,
-              borderColor: focused ? colors.accentAction : colors.outline,
+              borderColor: focused && !disabled ? colors.accentAction : colors.outline,
               color: colors.onSurface,
+              opacity: disabled ? 0.5 : 1,
               fontSize: 18,
               fontWeight: '600',
             },

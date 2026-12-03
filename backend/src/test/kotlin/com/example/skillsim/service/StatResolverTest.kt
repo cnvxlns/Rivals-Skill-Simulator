@@ -138,15 +138,25 @@ class StatResolverTest {
     }
 
     @Test
-    fun `WBC 변형과 슈프림 모먼트는 표가 없어 기본형으로 떨어진다`() {
+    fun `WBC 변형은 같은 등급의 기본형 표를 쓴다`() {
         val wbc = player(variant = "WBC", baseStats = mapOf("파워" to 0.0), enhancement = 20)
-        val supreme = player(grade = "SUPREME_MOMENT", baseStats = mapOf("파워" to 0.0), enhancement = 20)
 
         assertThat(resolver().resolve(wbc, roster(wbc), PositionTraining.EMPTY, 0.0).finalStats)
             .containsEntry("파워", 25.0)
-        // 모먼트 파워 20레벨은 20이다.
+    }
+
+    @Test
+    fun `슈프림 모먼트는 모먼트 기본형의 성장 수치를 쓴다`() {
+        val supreme = player(
+            grade = "SUPREME_MOMENT",
+            baseStats = mapOf("파워" to 0.0),
+            transcendence = 15,
+            enhancement = 20,
+        )
+
+        // 모먼트 파워: 초월 15레벨 누적 6, 강화 20레벨 누적 20.
         assertThat(resolver().resolve(supreme, roster(supreme), PositionTraining.EMPTY, 0.0).finalStats)
-            .containsEntry("파워", 20.0)
+            .containsEntry("파워", 26.0)
     }
 
     @Test

@@ -1,9 +1,11 @@
 package com.example.skillsim.service
 
+import com.example.skillsim.config.ScoreDataLoader
 import com.example.skillsim.dto.ScoreRequest
 import com.example.skillsim.dto.ScoreSelection
 import com.example.skillsim.model.ScoreEffect
 import com.example.skillsim.model.ScoreSkill
+import com.example.skillsim.repository.InMemoryScoreSkillRepository
 import com.example.skillsim.repository.ScoreSkillRepository
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
@@ -15,6 +17,27 @@ import org.springframework.http.HttpStatus
 import org.springframework.web.server.ResponseStatusException
 
 class ScoreServiceTest {
+
+    @Test
+    fun `사고방지는 D부터 S4까지 레벨마다 실투 확률을 0점5 퍼센트씩 줄인다`() {
+        val repository = InMemoryScoreSkillRepository().also { ScoreDataLoader(it).run() }
+        val service = ScoreService(repository, ScoreCalculator(), mapOf("구위" to 1.0))
+        val option = service.listSkills("SIGNATURE", null, "SP").single { it.skillId == "I_010" }
+
+        assertThat(option.levelLabels).containsExactly("D", "C", "B", "A", "S", "S1", "S2", "S3", "S4")
+        assertThat(option.maxLevel).isEqualTo(9)
+        val reductions = listOf("0.5", "1", "1.5", "2", "2.5", "3", "3.5", "4", "4.5")
+        reductions.forEachIndexed { index, reduction ->
+            val result = service.calculate(ScoreRequest(
+                cardGrade = "SIGNATURE",
+                position = "SP",
+                pitcherSlot = 1,
+                selections = listOf(ScoreSelection(option.skillId, index + 1)),
+            )).perSkill.single()
+            assertThat(result.appliedGrade).isEqualTo(option.levelLabels[index])
+            assertThat(result.resolvedDescription).contains("확률이 $reduction% 감소합니다")
+        }
+    }
 
     @Test
     fun `listSkills filters by card type and position`() {

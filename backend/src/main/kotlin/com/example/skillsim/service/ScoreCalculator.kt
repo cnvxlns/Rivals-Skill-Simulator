@@ -418,6 +418,7 @@ private object HandednessGateResolver : ConditionResolver {
 private fun positionGateValues(position: String): Map<String, Double> = mapOf(
     "포지션_SP" to gate(position == "SP"),
     "포지션_RP" to gate(position == "RP"),
+    "포지션_CP" to gate(position == "CP"),
     "포지션_RP_CP" to gate(position in setOf("RP", "CP")),
     "포지션_DH" to gate(position == "DH"),
     "포지션_2B" to gate(position == "2B"),

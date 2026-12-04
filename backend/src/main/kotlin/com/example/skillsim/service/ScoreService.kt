@@ -412,6 +412,7 @@ class ScoreService private constructor(
             batHand = request.batHand,
             baseStats = request.baseStats,
         )
+        conditionProbabilities["두번째타석까지"] = 0.55
         val scenarioProbabilities = request.condition?.trim()?.takeIf { it.isNotEmpty() }?.let { token ->
             if (!conditionProbabilities.containsKey(token)) {
                 throw badRequest("Unknown condition: $token")

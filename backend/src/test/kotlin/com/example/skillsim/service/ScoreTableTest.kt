@@ -15,6 +15,26 @@ import org.springframework.web.server.ResponseStatusException
 class ScoreTableTest {
 
     @Test
+    fun `두번째 타석까지의 점수표 기댓값은 타순과 관계없이 55퍼센트다`() {
+        val repository = mock(ScoreSkillRepository::class.java)
+        `when`(repository.findAll()).thenReturn(
+            listOf(skill("G_001", "첫 두 타석", "20/20/20/20/20", condition = "두번째타석까지")),
+        )
+        val service = ScoreService(repository, ScoreCalculator(), mapOf("파워" to 1.0))
+        val request = request()
+
+        for (order in listOf(null, 1, 4, 9)) {
+            val table = service.buildScoreTable(request.copy(battingOrder = order), 0)
+            assertThat(table.tiers.single().entries.single().score).isEqualTo(11.0)
+        }
+
+        val active = service.buildScoreTable(request.copy(condition = "두번째타석까지", conditionActive = true), 0)
+        val entry = active.tiers.single().entries.single()
+        assertThat(entry.score).isEqualTo(20.0)
+        assertThat(entry.expectedScore).isEqualTo(11.0)
+    }
+
+    @Test
     fun `티어별로 묶고 점수 내림차순으로 정렬한다`() {
         val repository = mock(ScoreSkillRepository::class.java)
         `when`(repository.findAll()).thenReturn(

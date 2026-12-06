@@ -209,6 +209,7 @@ internal class DeckValidator(
             slot = slot,
             position = position,
             playerName = request.playerName?.trim()?.ifEmpty { null },
+            imageUrl = resolveImageUrl(request, slot),
             cardGrade = cardGrade,
             cardVariant = cardVariant,
             skills = skills,
@@ -389,6 +390,23 @@ internal class DeckValidator(
             "$slot: Stats slot $recorded is not a slot this player can fill."
         }
         return recorded
+    }
+
+    /**
+     * 선수 이미지 링크. 브라우저가 그대로 불러오므로 https 주소만 받는다.
+     *
+     * http는 혼합 콘텐츠로 막히고, javascript:·data: 같은 스킴은 저장할 이유가 없다.
+     */
+    private fun resolveImageUrl(request: DeckPlayerRequest, slot: String): String? {
+        val url = request.imageUrl?.trim()?.ifEmpty { null } ?: return null
+        val uri = runCatching { java.net.URI(url) }.getOrNull()
+        require(
+            url.length <= 500 &&
+                uri != null && uri.scheme.equals("https", ignoreCase = true) && !uri.host.isNullOrBlank(),
+        ) {
+            "$slot: Image URL must be an https link of at most 500 characters."
+        }
+        return url
     }
 
     private fun validateHands(request: DeckPlayerRequest, slot: String) {

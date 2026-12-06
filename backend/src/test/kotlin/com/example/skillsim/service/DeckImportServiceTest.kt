@@ -325,7 +325,8 @@ class DeckImportServiceTest {
             val order = if (slot in DeckRules.LINEUP_SLOTS) """ ,"battingOrder":${index + 1}""" else ""
             if (slot == "C") {
                 """
-                {"slot":"C","position":"C","playerName":"포수","cardGrade":"SIGNATURE","cardVariant":"WBC",
+                {"slot":"C","position":"C","playerName":"포수","imageUrl":"https://example.com/c.png",
+                 "cardGrade":"SIGNATURE","cardVariant":"WBC",
                  "skills":[{"skillId":"NORMAL_001","level":5,"option":"O"}],"stats":{"파워":172.5},
                  "statsSlot":"DH","baseStats":{"선구":90},"throwHand":"RIGHT","batHand":"LEFT"$order}
                 """.trimIndent()
@@ -345,6 +346,7 @@ class DeckImportServiceTest {
         assertThat(result.deck.players).hasSize(26)
         val catcher = result.deck.players!!.first()
         assertThat(catcher.cardVariant).isEqualTo("WBC")
+        assertThat(catcher.imageUrl).isEqualTo("https://example.com/c.png")
         val skill = catcher.skills!!.single()
         assertThat(skill.skillId).isEqualTo("NORMAL_001")
         assertThat(skill.option).isEqualTo("O")

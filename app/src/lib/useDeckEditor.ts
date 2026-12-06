@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { apiErrorMessage, createDeck, fetchDeck, scoreDeck, updateDeck } from './api';
 import { canPlaceSkill, skillPoolsFor, slotCountFor } from './cardRules';
+import { validImageUrl } from './playerImage';
 import {
   BENCH_SLOTS,
   BenchTeamBuffSkill,
@@ -638,6 +639,8 @@ export function useDeckEditor(initial?: DeckDetail, training?: PositionTraining)
         return {
           slot,
           ...(p.playerName?.trim() ? { playerName: p.playerName.trim() } : {}),
+          // 입력 중인 반쪽짜리 주소는 보내지 않는다. 보내면 서버가 거부해 미리보기 채점까지 막힌다.
+          ...(validImageUrl(p.imageUrl) ? { imageUrl: validImageUrl(p.imageUrl)! } : {}),
           cardGrade: p.cardGrade,
           cardVariant: p.cardVariant ?? CardVariant.NONE,
           skills: p.skills,

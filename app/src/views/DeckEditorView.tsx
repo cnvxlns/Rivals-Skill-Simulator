@@ -31,8 +31,12 @@ import {
   DeckPlayer,
   DeckRules,
   LINEUP_FIELD_POSITIONS,
+  LINEUP_FIELD_POSITIONS_TALL,
+  LINEUP_SLOTS,
   RelieverRole,
 } from '../types';
+import { validImageUrl } from '../lib/playerImage';
+import PlayerPortrait, { PORTRAIT_RATIO } from '../components/PlayerPortrait';
 import BaseballField, { fieldRatio } from '../components/BaseballField';
 import BattingOrderLane from '../components/BattingOrderLane';
 import BullpenRoleLane from '../components/BullpenRoleLane';
@@ -62,6 +66,10 @@ const cardLabel = (player: DeckPlayer) => {
  * 이웃 칩과 겹치는 일도 없다. 그래서 야구장 칩만 두 줄로 고정하고 카드 등급은 글자 대신
  * 색으로 알린다. 폭은 칸을 재서 3열이 들어가게 맞추되 아래 범위를 벗어나지 않는다.
  */
+function clamp(value: number, min: number, max: number) {
+  return Math.min(Math.max(value, min), max);
+}
+
 const FIELD_CHIP_HEIGHT = 66;
 const FIELD_CHIP_MIN_WIDTH = 76;
 const FIELD_CHIP_MAX_WIDTH = 112;
@@ -83,7 +91,35 @@ const LINEUP_SPLIT = 1360;
  */
 const FIELD_MIN_HEIGHT = 520;
 
-const clamp = (value: number, min: number, max: number) => Math.min(Math.max(value, min), max);
+/**
+ * 선수 이미지가 들어갈 때의 야구장 칩.
+ *
+ * 주전 중 한 명이라도 이미지가 있으면 아홉 칩이 모두 이 크기가 된다. 이미지가 없는 칩도
+ * 같은 높이여야 줄이 맞는다. 폭은 CF와 좌·우익수가 가로로 겹치지 않게 3.6열 기준으로 잡는다.
+ */
+const FIELD_PORTRAIT_CHIP_MIN_WIDTH = 68;
+const FIELD_PORTRAIT_CHIP_MAX_WIDTH = 96;
+const FIELD_PORTRAIT_CHIP_PADDING = 4;
+/** 이미지 아래 두 줄(26 + 26)과 간격, 위아래 여백, 테두리. */
+const FIELD_PORTRAIT_CHIP_TEXT = 66;
+/**
+ * 이미지 칩일 때 야구장 높이는 칩 높이의 이 배수다.
+ * LINEUP_FIELD_POSITIONS_TALL의 줄 간격(칸 높이의 23%)이 칩 하나보다 넓어지는 값이다.
+ */
+const FIELD_PORTRAIT_ROWS = 4.6;
+
+const fieldChipSize = (fieldWidth: number, withImages: boolean) => {
+  if (!withImages) {
+    return {
+      width: clamp(fieldWidth / 3.3, FIELD_CHIP_MIN_WIDTH, FIELD_CHIP_MAX_WIDTH),
+      height: FIELD_CHIP_HEIGHT,
+      imageWidth: 0,
+    };
+  }
+  const width = clamp(fieldWidth / 3.6, FIELD_PORTRAIT_CHIP_MIN_WIDTH, FIELD_PORTRAIT_CHIP_MAX_WIDTH);
+  const imageWidth = width - 2 - FIELD_PORTRAIT_CHIP_PADDING * 2;
+  return { width, height: Math.round(imageWidth * PORTRAIT_RATIO) + FIELD_PORTRAIT_CHIP_TEXT, imageWidth };
+};
 
 const PART_LABEL_KEYS = {
   LINEUP: 'deck_section_lineup',
@@ -183,6 +219,14 @@ export default function DeckEditorView({
     return isPlayerComplete(player) ? cardGradeColor(String(player!.cardGrade)) : null;
   };
 
+  // 구역마다 이미지가 하나라도 있으면 그 구역의 카드가 모두 이미지 칸을 가진 큰 카드가 된다.
+  // 하나도 없으면 예전 크기 그대로라, 이미지를 쓰지 않는 라인업은 배치가 달라지지 않는다.
+  const anyImage = (slots: readonly string[]) =>
+    slots.some((slot) => validImageUrl(editor.players[slot]?.imageUrl) != null);
+  const fieldImages = anyImage(LINEUP_SLOTS);
+  const benchImages = anyImage(BENCH_SLOTS);
+  const pitcherImages = anyImage(editor.pitcherSlots);
+
   const slotChip = (slot: string) => {
     const player = editor.players[slot];
     const done = isPlayerComplete(player);
@@ -199,16 +243,28 @@ export default function DeckEditorView({
         onPress={() => openPlayer(slot)}
         style={({ pressed }) => ({
           flexGrow: 1,
-          flexBasis: 150,
+          // 이미지가 옆에 붙으면 글자 칸이 그만큼 줄어든다. 줄바꿈 기준 폭을 넓혀 보전한다.
+          flexBasis: benchImages ? 240 : 150,
+          flexDirection: benchImages ? 'row' : 'column',
           padding: spacing.smd,
           borderRadius: radius.control,
           backgroundColor: accent ? accent.soft : colors.surfaceVariant,
           borderWidth: 1,
           borderColor: accent ? accent.hex : colors.outline,
           opacity: pressed ? 0.75 : 1,
-          gap: 4,
+          gap: benchImages ? spacing.smd : 4,
         })}
       >
+        {benchImages ? (
+          <PlayerPortrait
+            uri={player?.imageUrl}
+            width={72}
+            height={72 * PORTRAIT_RATIO}
+            label={slot}
+            accent={accent?.hex}
+          />
+        ) : null}
+        <View style={benchImages ? { flex: 1, minWidth: 0, gap: 4 } : { gap: 4 }}>
         <Text style={{ ...typography.label, color: accent ? accent.hex : colors.secondaryText }}>
           {slot}
           {player?.battingOrder ? `  ${player.battingOrder}번` : ''}
@@ -236,6 +292,7 @@ export default function DeckEditorView({
             ))}
           </View>
         ) : null}
+        </View>
       </Pressable>
     );
   };
@@ -246,7 +303,7 @@ export default function DeckEditorView({
    * 목록 칩과 달리 두 줄만 쓴다. 세 줄짜리와 두 줄짜리가 섞이면 높이가 달라져 아래 줄
    * 칩을 가린다. 빠진 등급 이름은 테두리 색이 대신한다.
    */
-  const fieldChip = (slot: string, chipWidth: number) => {
+  const fieldChip = (slot: string, chip: ReturnType<typeof fieldChipSize>) => {
     const player = editor.players[slot];
     const done = isPlayerComplete(player);
     const accent = chipAccent(player);
@@ -254,10 +311,10 @@ export default function DeckEditorView({
       <Pressable
         onPress={() => openPlayer(slot)}
         style={({ pressed }) => ({
-          width: chipWidth,
-          height: FIELD_CHIP_HEIGHT,
+          width: chip.width,
+          height: chip.height,
           justifyContent: 'center',
-          paddingHorizontal: spacing.xs,
+          paddingHorizontal: fieldImages ? FIELD_PORTRAIT_CHIP_PADDING : spacing.xs,
           borderRadius: radius.control,
           // 잔디 위에 얹히므로 배경은 불투명하게 둔다. 반투명이면 글자가 그림에 묻힌다.
           backgroundColor: colors.surfaceVariant,
@@ -267,7 +324,19 @@ export default function DeckEditorView({
           gap: 2,
         })}
       >
-        <Text style={{ ...typography.caption, color: accent ? accent.hex : colors.secondaryText }}>
+        {fieldImages ? (
+          <PlayerPortrait
+            uri={player?.imageUrl}
+            width={chip.imageWidth}
+            height={Math.round(chip.imageWidth * PORTRAIT_RATIO)}
+            label={slot}
+            accent={accent?.hex}
+          />
+        ) : null}
+        <Text
+          style={{ ...typography.caption, color: accent ? accent.hex : colors.secondaryText }}
+          numberOfLines={1}
+        >
           {slot}
           {player?.battingOrder ? ` · ${player.battingOrder}${t('deck_batting_order_suffix')}` : ''}
         </Text>
@@ -280,6 +349,10 @@ export default function DeckEditorView({
       </Pressable>
     );
   };
+
+  // 칩 크기는 잰 칸 폭에서 나온다. 아직 재기 전(폭 0)에는 가장 작은 칩으로 높이를 잡아 둔다.
+  const fieldChipBox = fieldChipSize(fieldBox.width, fieldImages);
+  const fieldTallHeight = Math.ceil(fieldChipBox.height * FIELD_PORTRAIT_ROWS);
 
   const renderSlotSection = (titleKey: keyof typeof PART_LABEL_KEYS, slots: readonly string[]) => (
     <SectionCard title={t(PART_LABEL_KEYS[titleKey])}>
@@ -307,6 +380,7 @@ export default function DeckEditorView({
       accent: accent?.hex,
       fill: accent?.soft,
       complete: done,
+      imageUrl: player?.imageUrl,
     };
   };
   const relieverRows = editor.pitcherSlots.filter((slot) => slot.startsWith('RP')).map((slot) => ({
@@ -386,31 +460,35 @@ export default function DeckEditorView({
             style={
               sideBySide
                 // 타순 칸이 정한 높이를 그대로 받아 채운다.
-                ? { width: '100%', flex: 1, minHeight: 360 }
-                : { width: '100%', maxWidth: 620, alignSelf: 'center', minHeight: FIELD_MIN_HEIGHT }
+                ? { width: '100%', flex: 1, minHeight: fieldImages ? fieldTallHeight : 360 }
+                : {
+                    width: '100%',
+                    maxWidth: 620,
+                    alignSelf: 'center',
+                    minHeight: fieldImages ? fieldTallHeight : FIELD_MIN_HEIGHT,
+                  }
             }
           >
             <View style={StyleSheet.absoluteFill}>
               <BaseballField />
             </View>
             {fieldBox.width > 0
-              ? Object.entries(LINEUP_FIELD_POSITIONS).map(([slot, pos]) => {
-                  const chipWidth = clamp(fieldBox.width / 3.3, FIELD_CHIP_MIN_WIDTH, FIELD_CHIP_MAX_WIDTH);
+              ? Object.entries(fieldImages ? LINEUP_FIELD_POSITIONS_TALL : LINEUP_FIELD_POSITIONS).map(([slot, pos]) => {
                   const ratio = fieldRatio(pos);
                   // 가장자리 자리(3루수·지명타자)는 중앙 정렬만 하면 칸 밖으로 나간다. 잘라 넣는다.
                   const left = clamp(
-                    ratio.x * fieldBox.width - chipWidth / 2,
+                    ratio.x * fieldBox.width - fieldChipBox.width / 2,
                     0,
-                    Math.max(0, fieldBox.width - chipWidth),
+                    Math.max(0, fieldBox.width - fieldChipBox.width),
                   );
                   const top = clamp(
-                    ratio.y * fieldBox.height - FIELD_CHIP_HEIGHT / 2,
+                    ratio.y * fieldBox.height - fieldChipBox.height / 2,
                     0,
-                    Math.max(0, fieldBox.height - FIELD_CHIP_HEIGHT),
+                    Math.max(0, fieldBox.height - fieldChipBox.height),
                   );
                   return (
                     <View key={slot} style={{ position: 'absolute', left, top }}>
-                      {fieldChip(slot, chipWidth)}
+                      {fieldChip(slot, fieldChipBox)}
                     </View>
                   );
                 })
@@ -434,8 +512,10 @@ export default function DeckEditorView({
                 subtitle: playerSubtitle(player, !!name && (done || hasScore)),
                 done,
                 accent: chipAccent(player)?.hex,
+                imageUrl: player?.imageUrl,
               };
             })}
+            withImages={fieldImages}
             onMove={editor.moveBattingOrder}
             onPress={openPlayer}
           />
@@ -465,6 +545,7 @@ export default function DeckEditorView({
         <SectionCard title={t(PART_LABEL_KEYS.ROTATION)}>
           <StarterRotationLane
             rows={starterSlots.map(pitcherCardData)}
+            withImages={pitcherImages}
             onMove={editor.moveStarter}
             onPress={openPlayer}
           />
@@ -474,6 +555,7 @@ export default function DeckEditorView({
           <BullpenRoleLane
             rows={relieverRows}
             closers={closerSlots.map(pitcherCardData)}
+            withImages={pitcherImages}
             winTactic={editor.winTactic}
             chaseTactic={editor.chaseTactic}
             onWinTacticChange={editor.setWinTactic}

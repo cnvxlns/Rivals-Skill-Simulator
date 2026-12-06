@@ -333,6 +333,25 @@ export const LINEUP_FIELD_POSITIONS: Record<string, { x: number; y: number }> = 
   DH: { x: 78, y: 87 },
 };
 
+/**
+ * 칩에 선수 이미지가 들어갈 때의 수비 위치. 좌표계는 위와 같다.
+ *
+ * 이미지가 들어간 칩은 세 배 가까이 높아진다. 위 좌표는 좌익수와 유격수의 줄 간격이 칸
+ * 높이의 16%뿐이라 그대로 쓰면 야구장이 칩 높이의 여섯 배를 넘겨야 한다. 줄을 고르게
+ * 벌려 네 줄 반이면 들어가게 한다. 중견수는 좌·우익수와 가로로 겹치지 않으므로 반 줄만 올린다.
+ */
+export const LINEUP_FIELD_POSITIONS_TALL: Record<string, { x: number; y: number }> = {
+  LF: { x: 24, y: 33 },
+  CF: { x: 50, y: 25 },
+  RF: { x: 76, y: 33 },
+  SS: { x: 37, y: 50 },
+  '2B': { x: 63, y: 50 },
+  '3B': { x: 31, y: 67 },
+  '1B': { x: 69, y: 67 },
+  C: { x: 50, y: 86 },
+  DH: { x: 78, y: 86 },
+};
+
 export const DH_SLOT = 'DH';
 
 /** 후보 5자리. */
@@ -449,6 +468,8 @@ export type DeckPlayer = {
   slot: string;
   /** 선수 이름. 표시용이며 점수에는 영향이 없다. */
   playerName?: string | null;
+  /** 선수 이미지의 외부 링크(https). 표시용이며 점수에는 영향이 없다. */
+  imageUrl?: string | null;
   /** 기존 후보의 포지션은 보존한다. 주전과 투수는 백엔드가 자리에서 유도한다. */
   position?: string;
   cardGrade: CardGrade | string;

@@ -17,6 +17,8 @@ import { useTranslation } from '../lib/i18n';
 import { canPlaceSkill, slotCountFor } from '../lib/cardRules';
 import { benchTeamBuffSkillsFor, isBench, isLineup, isPitcher, isReliever, positionForSlot } from '../lib/useDeckEditor';
 import { RELIEVER_ROLE_KEYS } from '../components/BullpenRoleLane';
+import PlayerPortrait, { PORTRAIT_RATIO } from '../components/PlayerPortrait';
+import { validImageUrl } from '../lib/playerImage';
 import { TRAINING_BATTER_STATS, TRAINING_PITCHER_STATS } from '../lib/usePositionTraining';
 import { useAppTheme } from '../theme/useTheme';
 import {
@@ -240,6 +242,25 @@ export default function DeckPlayerEditor({
           onChangeText={(v) => onChange({ playerName: v })}
           placeholder={t('deck_placeholder_player_name')}
         />
+
+        <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md }}>
+          <PlayerPortrait uri={player.imageUrl} width={72} height={72 * PORTRAIT_RATIO} label={slot} />
+          <View style={{ flex: 1, minWidth: 0, gap: spacing.sm }}>
+            <TextField
+              label={t('deck_label_player_image')}
+              value={player.imageUrl ?? ''}
+              onChangeText={(v) => onChange({ imageUrl: v })}
+              placeholder={t('deck_placeholder_player_image')}
+            />
+            {player.imageUrl?.trim() && !validImageUrl(player.imageUrl) ? (
+              <InfoBanner text={t('deck_player_image_invalid')} tone="warn" />
+            ) : (
+              <Text style={{ ...typography.label, color: colors.secondaryText }}>
+                {t('deck_player_image_hint')}
+              </Text>
+            )}
+          </View>
+        </View>
 
         <LabeledDropdown
           label={t('label_card_grade')}

@@ -25,6 +25,7 @@ class DeckRosterJsonTest {
             DeckPlayer(
                 slot = "SS",
                 position = "SS",
+                imageUrl = "https://example.com/ss.png",
                 cardGrade = "SIGNATURE",
                 skills = listOf(DeckSkillSelection("G_001", 3)),
                 battingOrder = 1,
@@ -64,6 +65,7 @@ class DeckRosterJsonTest {
         val player = parsed.players.single()
 
         assertThat(player.battingOrder).isNull()
+        assertThat(player.imageUrl).isNull()
         assertThat(player.relieverRole).isNull()
         assertThat(player.stats).isEmpty()
         assertThat(parsed.winTactic).isEqualTo(BullpenTactic.DEFAULT)

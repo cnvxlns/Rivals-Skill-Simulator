@@ -4,7 +4,7 @@ import { useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 import { useTranslation } from '../lib/i18n';
 import { useAppTheme } from '../theme/useTheme';
-import PitcherCard, { PITCHER_CARD_HEIGHT, type PitcherCardData } from './PitcherCard';
+import PitcherCard, { pitcherCardHeight, type PitcherCardData } from './PitcherCard';
 import { DragHandle, MOVE_CONTROL_SIZE, pitcherCardGrid, StepButton } from './PitcherMoveControls';
 
 type Drag = {
@@ -15,10 +15,13 @@ type Drag = {
 
 export default function StarterRotationLane({
   rows,
+  withImages = false,
   onMove,
   onPress,
 }: {
   rows: readonly PitcherCardData[];
+  /** 투수 구역에 이미지가 있어 카드가 커진 상태인지. */
+  withImages?: boolean;
   onMove: (slot: string, targetIndex: number) => void;
   onPress: (slot: string) => void;
 }) {
@@ -30,7 +33,8 @@ export default function StarterRotationLane({
   const gap = spacing.sm;
   const { columns, cardWidth } = pitcherCardGrid(width, gap);
   const columnPitch = cardWidth + gap;
-  const rowPitch = PITCHER_CARD_HEIGHT + gap;
+  const cardHeight = pitcherCardHeight(withImages);
+  const rowPitch = cardHeight + gap;
   const height = Math.max(0, Math.ceil(rows.length / columns) * rowPitch - gap);
 
   const order = rows.map(({ slot }) => slot);
@@ -50,7 +54,7 @@ export default function StarterRotationLane({
 
     // Hit-test from the handle's original position while the preview rearranges the cards.
     const x = (current.source % columns) * columnPitch + cardWidth - 1 - MOVE_CONTROL_SIZE / 2 + dx;
-    const y = Math.floor(current.source / columns) * rowPitch + PITCHER_CARD_HEIGHT / 2 - MOVE_CONTROL_SIZE + dy;
+    const y = Math.floor(current.source / columns) * rowPitch + cardHeight / 2 - MOVE_CONTROL_SIZE + dy;
     const column = Math.floor((x + gap / 2) / columnPitch);
     const row = Math.floor((y + gap / 2) / rowPitch);
     const index = row * columns + column;
@@ -91,6 +95,7 @@ export default function StarterRotationLane({
               key={card.slot}
               {...card}
               slot={slot}
+              withImages={withImages}
               style={{
                 position: 'absolute',
                 width: cardWidth,

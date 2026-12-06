@@ -24,6 +24,7 @@ function deckCsv({ name, roster }: DeckDetail): string {
     { header: '라인업', read: () => name },
     { header: '자리', read: (player) => player.slot },
     { header: '선수', read: (player) => player.playerName },
+    { header: '이미지 URL', read: (player) => player.imageUrl },
     { header: '포지션', read: (player) => player.position },
     { header: '카드 등급', read: (player) => player.cardGrade },
     { header: '카드 변형', read: (player) => player.cardVariant },

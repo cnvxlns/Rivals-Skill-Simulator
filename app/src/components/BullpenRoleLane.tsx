@@ -15,7 +15,7 @@ import { useAppTheme } from '../theme/useTheme';
 import { BullpenTactic, RelieverRole, type ChaseTactic, type WinTactic } from '../types';
 
 import { DragHandle, MOVE_CONTROL_SIZE, pitcherCardGrid, StepButton } from './PitcherMoveControls';
-import PitcherCard, { PITCHER_CARD_HEIGHT, type PitcherCardData } from './PitcherCard';
+import PitcherCard, { pitcherCardHeight, type PitcherCardData } from './PitcherCard';
 
 export const RELIEVER_ROLE_KEYS = {
   [RelieverRole.WIN]: 'deck_reliever_win',
@@ -94,6 +94,7 @@ type Drag = {
 export default function BullpenRoleLane({
   rows,
   closers,
+  withImages = false,
   winTactic,
   chaseTactic,
   onWinTacticChange,
@@ -103,6 +104,8 @@ export default function BullpenRoleLane({
 }: {
   rows: readonly BullpenRow[];
   closers: readonly PitcherCardData[];
+  /** 투수 구역에 이미지가 있어 카드가 커진 상태인지. */
+  withImages?: boolean;
   winTactic: WinTactic;
   chaseTactic: ChaseTactic;
   onWinTacticChange: (tactic: WinTactic) => void;
@@ -118,7 +121,8 @@ export default function BullpenRoleLane({
   const [preview, setPreview] = useState<Drag | null>(null);
   const gap = spacing.sm;
   const { columns: columnCount, cardWidth: laneWidth } = pitcherCardGrid(width, gap);
-  const pitch = PITCHER_CARD_HEIGHT + gap;
+  const cardHeight = pitcherCardHeight(withImages);
+  const pitch = cardHeight + gap;
   const previewRows = preview
     ? moveBullpenRows(rows, closers.map((card) => ({ ...card, role: RelieverRole.LONG })), preview.slot, preview.destination.role, preview.destination.index)
     : { relievers: rows, closers: closers.map((card) => ({ ...card, role: RelieverRole.LONG })) };
@@ -158,7 +162,7 @@ export default function BullpenRoleLane({
       slot: row.slot,
       fromIndex,
       x: lane.left + laneWidth - 1 - MOVE_CONTROL_SIZE / 2,
-      y: lane.cardTop + index * pitch + PITCHER_CARD_HEIGHT / 2 - MOVE_CONTROL_SIZE,
+      y: lane.cardTop + index * pitch + cardHeight / 2 - MOVE_CONTROL_SIZE,
       source,
       destination: source,
       lanes,
@@ -179,7 +183,7 @@ export default function BullpenRoleLane({
     );
     let destination = current.source;
     if (lane && lane.count > 0) {
-      const row = (y - lane.cardTop - PITCHER_CARD_HEIGHT / 2) / current.pitch;
+      const row = (y - lane.cardTop - cardHeight / 2) / current.pitch;
       const sourceCount = current.lanes.find(({ role }) => role === current.source.role)?.count ?? 0;
       const inserts = lane.role !== current.source.role && sourceCount > 1 && lane.count < (lane.role === CLOSERS ? 2 : Infinity);
       const index = inserts ? Math.ceil(row) : Math.round(row);
@@ -283,6 +287,7 @@ export default function BullpenRoleLane({
                   key={card.slot}
                   {...card}
                   slot={slot}
+                  withImages={withImages}
                   style={{ ...laneStyle, top: lane.cardTop + rowIndex * pitch }}
                   disabled={preview !== null}
                   dragging={dragging}

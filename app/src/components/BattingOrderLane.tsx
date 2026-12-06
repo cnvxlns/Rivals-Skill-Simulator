@@ -4,6 +4,7 @@ import React, { useRef, useState } from 'react';
 import { PanResponder, PanResponderInstance, Pressable, Text, View } from 'react-native';
 import { useTranslation } from '../lib/i18n';
 import { useAppTheme } from '../theme/useTheme';
+import PlayerPortrait, { PORTRAIT_RATIO } from './PlayerPortrait';
 
 /**
  * 타순 레인.
@@ -43,13 +44,21 @@ export type BattingOrderRow = {
   done: boolean;
   /** 카드 등급색. 야구장 칩과 같은 색이라 두 화면이 같은 선수를 가리키는 것이 보인다. */
   accent?: string;
+  /** 선수 이미지 링크. [withImages]가 켜졌을 때만 쓰인다. */
+  imageUrl?: string | null;
 };
+
+/** 행 높이(52) 안에 들어가는 썸네일 크기. 행을 키우지 않으려고 작게 둔다. */
+const THUMB_WIDTH = 30;
 
 export default function BattingOrderLane({
   rows,
+  withImages = false,
   onMove,
   onPress,
 }: {
+  /** 주전 중 이미지가 있는 선수가 있어 썸네일 칸을 두는지. */
+  withImages?: boolean;
   /** 타순 순서로 정렬된 주전 아홉 자리. */
   rows: BattingOrderRow[];
   /** 1부터 시작하는 목표 타순으로 옮긴다. */
@@ -135,6 +144,14 @@ export default function BattingOrderLane({
               >
                 {row.slot}
               </Text>
+              {withImages ? (
+                <PlayerPortrait
+                  uri={row.imageUrl}
+                  width={THUMB_WIDTH}
+                  height={THUMB_WIDTH * PORTRAIT_RATIO}
+                  label=""
+                />
+              ) : null}
               <Text
                 style={{ ...typography.card, color: row.done ? colors.onSurface : colors.muted, flex: 1 }}
                 numberOfLines={1}

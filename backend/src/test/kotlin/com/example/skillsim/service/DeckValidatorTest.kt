@@ -116,6 +116,27 @@ class DeckValidatorTest {
     }
 
     @Test
+    fun `선수 이미지 링크는 https만 받아 보관한다`() {
+        val request = DeckFixtures.deckRequest()
+        fun withImage(url: String?) = request.copy(
+            players = request.players!!.map { if (it.slot == "SS") it.copy(imageUrl = url) else it },
+        )
+
+        val roster = validator.validate(withImage("  https://example.com/a.png  "))
+
+        assertThat(roster.players.single { it.slot == "SS" }.imageUrl).isEqualTo("https://example.com/a.png")
+        assertThat(roster.players.single { it.slot == "CF" }.imageUrl).isNull()
+        assertThat(validator.validate(withImage("   ")).players.single { it.slot == "SS" }.imageUrl).isNull()
+
+        val tooLong = "https://example.com/" + "a".repeat(500)
+        for (invalid in listOf("http://example.com/a.png", "javascript:alert(1)", "example.com/a.png", "https://", tooLong)) {
+            assertThatThrownBy { validator.validate(withImage(invalid)) }
+                .isInstanceOf(IllegalArgumentException::class.java)
+                .hasMessageContaining("Image URL")
+        }
+    }
+
+    @Test
     fun `인원이 26명이 아니면 거부한다`() {
         val request = DeckFixtures.deckRequest()
         val short = request.copy(players = request.players!!.drop(1))

@@ -241,7 +241,7 @@ export const strings = {
 
   // 셸 하단 면책조항. 핸드오프에 명시된 전문을 그대로 쓴다.
   disclaimer_full:
-    'This is an unofficial fan-made project and is not affiliated with, endorsed by, or sponsored by Com2uS, Major League Baseball, or the MLB Players Association. All team names, logos, player names, and trademarks are the property of their respective owners. Skill values shown here are community estimates derived from in-game observation and may differ from actual game behaviour. No game assets, images, or fonts are used in this application.',
+    'This is an unofficial fan-made project and is not affiliated with, endorsed by, or sponsored by Com2uS, Major League Baseball, or the MLB Players Association. All team names, logos, player names, and trademarks are the property of their respective owners. Skill values shown here are community estimates derived from in-game observation and may differ from actual game behaviour. No game assets, images, or fonts are bundled with or distributed by this application. Player images in a lineup are external links entered by the user and are loaded only in that user\'s own browser.',
   disclaimer_short:
     'This is an unofficial fan-made project and is not affiliated with, endorsed by, or sponsored by Com2uS, Major League Baseball, or the MLB Players Association. All trademarks are the property of their respective owners.',
 
@@ -391,6 +391,10 @@ export const strings = {
   deck_buff_family_season: '시즌',
   deck_label_player_name: '선수 이름',
   deck_placeholder_player_name: '예: 김하성',
+  deck_label_player_image: '선수 이미지 링크',
+  deck_placeholder_player_image: 'https://… 로 시작하는 이미지 주소',
+  deck_player_image_hint: '이미지 주소를 붙여 넣으면 라인업 카드에 표시됩니다. 일부 사이트는 외부 표시를 막아 두어 보이지 않을 수 있습니다.',
+  deck_player_image_invalid: 'https:// 로 시작하는 500자 이하의 주소만 저장됩니다. 지금 입력한 값은 저장되지 않습니다.',
   deck_section_lineup: '주전',
   deck_section_bench: '후보',
   deck_section_rotation: '선발진',

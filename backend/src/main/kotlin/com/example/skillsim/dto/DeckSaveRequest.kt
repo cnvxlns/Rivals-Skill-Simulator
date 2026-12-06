@@ -77,6 +77,9 @@ data class DeckPlayerRequest(
     /** 선수 이름. 표시용이며 점수에는 영향이 없다. */
     @field:Size(max = 30)
     val playerName: String? = null,
+    /** 선수 이미지의 외부 링크. https만 받는다. 표시용이며 점수에는 영향이 없다. */
+    @field:Size(max = 500)
+    val imageUrl: String? = null,
     /** 카드 등급. 예전 단일 cardType으로 보내도 등급과 변형으로 풀린다. */
     val cardGrade: String? = null,
     /** 카드 변형. NONE(기본) / FA / WBC. */

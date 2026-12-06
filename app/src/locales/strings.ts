@@ -75,7 +75,6 @@ export const strings = {
   // 0점 경로는 셋이다: 포지션 게이트, 가중치 0인 스탯, 확률 0인 조건(랭킹대전 외 모드 등).
   // "이 포지션에서 미발동"은 그중 하나만 지목해 나머지 두 경우에 거짓이 된다.
   score_table_inactive: '현재 기준에서 0점',
-  score_table_pick_sub_position: '세부 포지션을 고르면 포지션 전용 스킬이 정확히 채점됩니다. 지금은 일부 스킬이 0점으로 표시됩니다.',
   score_table_more_prefix: '외 ',
   score_table_more_suffix: '개',
   position_pitcher: '투수',
@@ -258,7 +257,6 @@ export const strings = {
   score_table_group_total_suffix: '개',
   score_table_more_view_prefix: '외 ',
   score_table_more_view_suffix: '개 보기',
-  score_table_banner: '세부 포지션을 선택하지 않아 일부 스킬이 0점으로 표시됩니다.',
   score_table_search_empty_hint: '스킬명 또는 ID를 입력하면 티어와 상관없이 찾아줍니다.',
 
   methodology_weights_count_prefix: '',

@@ -403,28 +403,28 @@ class ScoreService private constructor(
      */
     fun buildScoreTable(request: ScoreTableRequest, topN: Int): ScoreTableResponse {
         val normalizedPosition = normalizeRequiredOrThrow(request.position, "Position selection is required.")
-        val conditionProbabilities = ScoreCalculator.conditionProbabilitiesForPosition(
-            position = normalizedPosition,
-            battingOrder = request.battingOrder,
-            pitcherSlot = request.pitcherSlot,
-            cardType = null,
-            throwHand = request.throwHand,
-            batHand = request.batHand,
-            baseStats = request.baseStats,
-        )
-        conditionProbabilities["두번째타석까지"] = 0.55
-        val scenarioProbabilities = request.condition?.trim()?.takeIf { it.isNotEmpty() }?.let { token ->
-            if (!conditionProbabilities.containsKey(token)) {
-                throw badRequest("Unknown condition: $token")
-            }
-            HashMap(conditionProbabilities).also {
-                ConditionScenario.apply(
-                    it,
-                    token,
-                    request.conditionActive,
-                    SkillRules.roleForPosition(normalizedPosition),
-                    request.battingOrder,
-                )
+        val conditionProbabilities = tableProbabilities(request, normalizedPosition)
+        val condition = request.condition?.trim()?.takeIf { it.isNotEmpty() }
+        if (condition != null && condition !in conditionProbabilities) {
+            throw badRequest("Unknown condition: $condition")
+        }
+        val allPitcherPositions = normalizedPosition == "PITCHER"
+        val probabilitiesByPosition = if (allPitcherPositions) {
+            listOf("SP", "RP", "CP").associateWith { tableProbabilities(request, it) }
+        } else {
+            mapOf(normalizedPosition to conditionProbabilities)
+        }
+        val scenariosByPosition = probabilitiesByPosition.mapValues { (position, probabilities) ->
+            condition?.let { token ->
+                HashMap(probabilities).also {
+                    ConditionScenario.apply(
+                        it,
+                        token,
+                        request.conditionActive,
+                        SkillRules.roleForPosition(position),
+                        request.battingOrder,
+                    )
+                }
             }
         }
         val statWeights = statWeightsSupplier()
@@ -438,38 +438,22 @@ class ScoreService private constructor(
             }
             scoredSkills += skill
             val level = tableLevel(skill, tableGrade(request.grades?.get(tier.key)))
-            val selections = listOf(ScoreCalculator.Selection(skill, level))
-            val variants = ScoreTableVariants.variants(
-                skill = skill,
-                level = level,
-                position = normalizedPosition,
-                battingOrder = request.battingOrder,
-                pitcherSlot = request.pitcherSlot,
-                batHand = request.batHand,
-                throwHand = request.throwHand,
-                probabilities = conditionProbabilities,
-            )
-            for ((variant, overrides, stats) in variants) {
-                val userStats = request.userStats.orEmpty() + stats
-                val expected = scoreCalculator.calculate(
-                    selections,
-                    statWeights,
-                    conditionProbabilities + overrides,
-                    userStats,
-                )
-                val scenario = scenarioProbabilities?.let {
-                    scoreCalculator.calculate(selections, statWeights, it + overrides, userStats)
+            // 투수 역할을 모두 볼 때 같은 점수와 조건의 줄은 순위에 한 번만 싣는다.
+            val entriesByPosition = probabilitiesByPosition
+                .filterKeys { SkillRules.matchesPosition(skill.position, it) }
+                .flatMap { (position, probabilities) ->
+                    tableEntries(
+                        request, skill, level, position, statWeights, probabilities, scenariosByPosition[position],
+                    ).map { entry -> entry to position }
                 }
-                grouped.getOrPut(tier) { mutableListOf() } += ScoreTableResponse.Entry(
-                    skillId = skill.skillKey,
-                    name = skill.name,
-                    description = skill.description,
-                    resolvedDescription = SkillDescriptions.resolve(skill, level),
-                    score = scenario?.total ?: expected.total,
-                    appliedGrade = SkillRules.gradeLabels(skill.cardType, SkillRules.maxLevel(skill))[level - 1],
-                    variant = variant,
-                    expectedScore = scenario?.let { expected.total },
-                )
+                .groupBy({ it.first }, { it.second })
+            grouped.getOrPut(tier) { mutableListOf() } += entriesByPosition.map { (entry, positions) ->
+                if (allPitcherPositions && positions.size < probabilitiesByPosition.size) {
+                    val placement = "${positions.joinToString("·")} 배치"
+                    entry.copy(variant = listOfNotNull(placement, entry.variant).joinToString(", "))
+                } else {
+                    entry
+                }
             }
         }
 
@@ -492,6 +476,58 @@ class ScoreService private constructor(
             )
         }
         return ScoreTableResponse(tiers, splittableConditions(scoredSkills, conditionProbabilities))
+    }
+
+    private fun tableProbabilities(request: ScoreTableRequest, position: String): Map<String, Double> =
+        ScoreCalculator.conditionProbabilitiesForPosition(
+            position = position,
+            battingOrder = request.battingOrder,
+            pitcherSlot = request.pitcherSlot,
+            cardType = null,
+            throwHand = request.throwHand,
+            batHand = request.batHand,
+            baseStats = request.baseStats,
+        ).apply { this["두번째타석까지"] = 0.55 }
+
+    private fun tableEntries(
+        request: ScoreTableRequest,
+        skill: ScoreSkill,
+        level: Int,
+        position: String,
+        statWeights: Map<String, Double>,
+        probabilities: Map<String, Double>,
+        scenarioProbabilities: Map<String, Double>?,
+    ): List<ScoreTableResponse.Entry> {
+        val selections = listOf(ScoreCalculator.Selection(skill, level))
+        val appliedGrade = SkillRules.gradeLabels(skill.cardType, SkillRules.maxLevel(skill))[level - 1]
+        val description = SkillDescriptions.resolve(skill, level)
+        val variants = ScoreTableVariants.variants(
+            skill = skill,
+            level = level,
+            position = position,
+            battingOrder = request.battingOrder,
+            pitcherSlot = request.pitcherSlot,
+            batHand = request.batHand,
+            throwHand = request.throwHand,
+            probabilities = probabilities,
+        )
+        return variants.map { (variant, overrides, stats) ->
+            val userStats = request.userStats.orEmpty() + stats
+            val expected = scoreCalculator.calculate(selections, statWeights, probabilities + overrides, userStats)
+            val scenario = scenarioProbabilities?.let {
+                scoreCalculator.calculate(selections, statWeights, it + overrides, userStats)
+            }
+            ScoreTableResponse.Entry(
+                skillId = skill.skillKey,
+                name = skill.name,
+                description = skill.description,
+                resolvedDescription = description,
+                score = scenario?.total ?: expected.total,
+                appliedGrade = appliedGrade,
+                variant = variant,
+                expectedScore = scenario?.let { expected.total },
+            )
+        }
     }
 
     /**

@@ -255,7 +255,7 @@ class DeckImportServiceTest {
 
     @Test
     fun `전체 덱 JSON에서 덱마다 독립된 라인업 초안을 만든다`() {
-        val result = service.importBundle(
+        val result = service.importJson(
             """
             {
               "format": "rivals-decks-bundle",
@@ -303,9 +303,78 @@ class DeckImportServiceTest {
     }
 
     @Test
+    fun `단일 덱 객체와 덱 하나가 든 백업은 같은 초안을 만든다`() {
+        val deck = """
+            {"name":"내 덱","players":[{"pos":"C","name":"포수","card":"시그니처","order":9,
+             "finalOv":[172,163,149],"skills":["[S0] 배팅 머신 (-)"]}]}
+        """.trimIndent()
+        val single = service.importJson(deck.toByteArray())
+        val bundle = service.importJson(
+            """{"format":"rivals-decks-bundle","decks":[$deck]}""".toByteArray(),
+        )
+
+        assertThat(single).isEqualTo(bundle)
+        assertThat(single.deck.name).isEqualTo("내 덱")
+        assertThat(single.deck.players!!.single().battingOrder).isEqualTo(9)
+        assertThat(single.otherDecks).isEmpty()
+    }
+
+    @Test
+    fun `서비스에서 내보낸 JSON의 로스터를 초안으로 그대로 읽는다`() {
+        val players = DeckRules.expectedSlots(5, 2).mapIndexed { index, slot ->
+            val order = if (slot in DeckRules.LINEUP_SLOTS) """ ,"battingOrder":${index + 1}""" else ""
+            if (slot == "C") {
+                """
+                {"slot":"C","position":"C","playerName":"포수","cardGrade":"SIGNATURE","cardVariant":"WBC",
+                 "skills":[{"skillId":"NORMAL_001","level":5,"option":"O"}],"stats":{"파워":172.5},
+                 "statsSlot":"DH","baseStats":{"선구":90},"throwHand":"RIGHT","batHand":"LEFT"$order}
+                """.trimIndent()
+            } else {
+                """{"slot":"$slot","cardGrade":"SIGNATURE","skills":[]$order}"""
+            }
+        }
+        val json = """
+            {"format":"rivals-lineup-v1","name":"내 덱","starterCount":5,"closerCount":2,
+             "winTactic":"DEFAULT","chaseTactic":"DEFAULT","deckScoreChoices":[],
+             "players":[${players.joinToString()}]}
+        """.trimIndent()
+
+        val result = service.importJson(json.toByteArray())
+
+        assertThat(result.deck.name).isEqualTo("내 덱")
+        assertThat(result.deck.players).hasSize(26)
+        val catcher = result.deck.players!!.first()
+        assertThat(catcher.cardVariant).isEqualTo("WBC")
+        val skill = catcher.skills!!.single()
+        assertThat(skill.skillId).isEqualTo("NORMAL_001")
+        assertThat(skill.option).isEqualTo("O")
+        assertThat(catcher.stats).containsEntry("파워", 172.5)
+        assertThat(catcher.statsSlot).isEqualTo("DH")
+        assertThat(catcher.baseStats).containsEntry("선구", 90.0)
+        assertThat(result.deck.deckScoreChoices).isEmpty()
+        assertThat(result.positionTraining).isNull()
+        assertThat(result.warnings).isEmpty()
+        assertThat(result.otherDecks).isEmpty()
+
+        val duplicateSlot = json.replace("\"slot\":\"CP2\"", "\"slot\":\"CP1\"")
+        val wrongType = json.replace("\"starterCount\":5", "\"starterCount\":\"5\"")
+        for (invalid in listOf(duplicateSlot, wrongType)) {
+            assertThatThrownBy { service.importJson(invalid.toByteArray()) }
+                .isInstanceOf(XlsxException::class.java)
+        }
+    }
+
+    @Test
     fun `손상되었거나 비어 있는 JSON을 거절한다`() {
-        for (json in listOf("{", "{}", """{"format":"rivals-decks-bundle","decks":[]}""")) {
-            assertThatThrownBy { service.importBundle(json.toByteArray()) }
+        for (json in listOf(
+            "{",
+            "{}",
+            """{"format":"rivals-decks-bundle","decks":[]}""",
+            """{"name":"빈 덱","players":[]}""",
+            """{"format":"unknown","players":[{"pos":"C"}]}""",
+            """{"format":"rivals-lineup-v1","name":"빈 덱","starterCount":5,"closerCount":1,"players":[]}""",
+        )) {
+            assertThatThrownBy { service.importJson(json.toByteArray()) }
                 .isInstanceOf(XlsxException::class.java)
         }
     }

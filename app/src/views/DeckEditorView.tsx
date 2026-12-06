@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import {
   InfoBanner,
   LabeledDropdown,
@@ -13,6 +13,7 @@ import {
   TextField,
 } from '../components/ui';
 import { cardTypeLabel } from '../lib/format';
+import { downloadDeck } from '../lib/deckExport';
 import { useTranslation } from '../lib/i18n';
 import {
   benchTeamBuffSkillsFor,
@@ -314,6 +315,15 @@ export default function DeckEditorView({
           onSelect={setSection}
         />
       </SectionCard>
+
+      {initial && Platform.OS === 'web' ? (
+        <SectionCard title={t('deck_export_title')}>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
+            <LinkAction text={t('deck_export_json')} onPress={() => downloadDeck(initial, 'json')} />
+            <LinkAction text={t('deck_export_csv')} onPress={() => downloadDeck(initial, 'csv')} />
+          </View>
+        </SectionCard>
+      ) : null}
 
       <View style={{ display: section === 'EDIT' ? 'flex' : 'none', gap: spacing.lg }}>
         <SectionCard>

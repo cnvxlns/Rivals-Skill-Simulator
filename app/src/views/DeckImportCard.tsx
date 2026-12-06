@@ -4,18 +4,17 @@ import { useState } from 'react';
 import { Text, View } from 'react-native';
 import { pickFile } from '../components/FilePicker';
 import { InfoBanner, PrimaryActionButton } from '../components/ui';
-import { apiErrorMessage, importDeckWorkbook } from '../lib/api';
+import { apiErrorMessage, importDeckFile } from '../lib/api';
 import { useTranslation } from '../lib/i18n';
 import { useAppTheme } from '../theme/useTheme';
 import { DeckImportResponse, DeckImportWarning, DeckSaveRequest, PositionTraining } from '../types';
 
-/** 워크북의 MIME과 확장자 둘 다 받는다. 브라우저·OS마다 무엇을 보내는지가 다르다. */
-const ACCEPT = '.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+const ACCEPT = '.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,.json,application/json';
 
 /**
- * 덱 관리 워크북을 올려 편집기를 채운다.
+ * 덱 파일을 올려 편집기를 채운다.
  *
- * 워크북을 적용한 뒤 사용자가 저장 버튼을 눌러야 라인업이 저장된다.
+ * 파일을 적용한 뒤 사용자가 저장 버튼을 눌러야 라인업이 저장된다.
  *
  * 포지션 훈련은 따로 물어본다. 덱 하나가 아니라 **구단 전체**에 걸리는 설정이라 다른 덱의
  * 점수까지 같이 움직인다. 자동으로 적용하면 무엇이 바뀌었는지 아무도 모른다.
@@ -32,19 +31,30 @@ export default function DeckImportCard({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<DeckImportResponse | null>(null);
+  const [choices, setChoices] = useState<DeckImportResponse[]>([]);
+
+  const apply = (draft: DeckImportResponse) => {
+    onApply(draft.deck, draft.warnings);
+    setResult(draft);
+    setChoices([]);
+  };
 
   const upload = async () => {
-    setError(null);
     const picked = await pickFile(ACCEPT);
     if (!picked) return;
+    setError(null);
+    setResult(null);
+    setChoices([]);
     setBusy(true);
     try {
-      const response = await importDeckWorkbook(picked.blob, picked.name);
-      setResult(response);
-      onApply(response.deck, response.warnings);
+      const response = await importDeckFile(picked.blob, picked.name);
+      if (response.otherDecks?.length) {
+        setChoices([response, ...response.otherDecks]);
+      } else {
+        apply(response);
+      }
     } catch (err) {
       setError(apiErrorMessage(err) ?? t('deck_import_failed'));
-      setResult(null);
     } finally {
       setBusy(false);
     }
@@ -69,6 +79,21 @@ export default function DeckImportCard({
       </Text>
 
       {error ? <InfoBanner text={error} tone="error" /> : null}
+
+      {choices.length ? (
+        <View style={{ gap: spacing.sm }}>
+          <Text style={{ ...typography.label, color: colors.onSurface }}>
+            {t('deck_import_choose')}
+          </Text>
+          {choices.map((choice, index) => (
+            <PrimaryActionButton
+              key={index}
+              text={choice.deck.name ?? t('deck_import_unnamed').replace('{n}', String(index + 1))}
+              onPress={() => apply(choice)}
+            />
+          ))}
+        </View>
+      ) : null}
 
       {result ? (
         <Text style={{ ...typography.label, color: colors.secondaryText }}>
@@ -96,7 +121,7 @@ export default function DeckImportCard({
               key={`${warning.code}-${warning.cell ?? index}`}
               style={{ ...typography.label, color: colors.muted }}
             >
-              {warning.cell ? `${warning.cell} · ` : ''}
+              {warning.cell || warning.slot ? `${warning.cell || warning.slot} · ` : ''}
               {warning.message}
             </Text>
           ))}

@@ -93,10 +93,10 @@ class DeckService private constructor(
         deckScoreService.score(validate(request), includeBreakdown, validateTraining(request))
 
     /**
-     * 덱 관리 워크북을 읽어 편집기 초안으로 돌려준다. 저장하지 않는다.
+     * 라인업 파일을 읽어 편집기 초안으로 돌려준다.
      *
      * 읽지 못하는 파일은 422로 돌려준다. 400이 아닌 이유는 요청 모양은 맞는데 내용이 우리가
-     * 아는 워크북이 아니기 때문이다 — 화면이 "다른 파일을 고르세요"라고 말할 수 있어야 한다.
+     * 지원하는 파일 형식인지 확인하는 단계이기 때문이다.
      */
     fun import(file: MultipartFile): DeckImportResponse {
         if (file.isEmpty) {
@@ -110,10 +110,14 @@ class DeckService private constructor(
         val importer = deckImportService
             ?: throw ResponseStatusException(
                 HttpStatus.SERVICE_UNAVAILABLE,
-                "Workbook import is not available.",
+                "Deck import is not available.",
             )
         return try {
-            importer.import(bytes)
+            if (file.originalFilename.orEmpty().endsWith(".json", ignoreCase = true)) {
+                importer.importBundle(bytes)
+            } else {
+                importer.import(bytes)
+            }
         } catch (ex: XlsxException) {
             throw ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, ex.message, ex)
         }

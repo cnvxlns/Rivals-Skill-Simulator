@@ -460,14 +460,16 @@ export const strings = {
   deck_stats_slot_hint: '보유 능력치에는 그 자리의 포훈이 이미 들어 있습니다. 다른 자리에 세우면 차이만큼만 보정합니다.',
   deck_stats_slot_current: '지금 자리',
 
-  /* ── 워크북 업로드 ── */
-  deck_import_title: '엑셀에서 가져오기',
+  /* ── 덱 파일 업로드 ── */
+  deck_import_title: '파일에서 라인업 가져오기',
   deck_import_hint:
-    '덱 관리 워크북(.xlsx)을 올리면 라인업 18자리와 덱 스코어 선택이 편집기에 들어옵니다. 나머지 자리를 비워 둔 채 저장할 수 있습니다.',
-  deck_import_button: '워크북 올리기',
-  deck_import_failed: '워크북을 읽지 못했습니다.',
+    '덱 관리 워크북(.xlsx)이나 내 덱 백업(.json)을 선택하세요. 가져온 라인업은 편집기에서 확인한 뒤 저장할 수 있습니다.',
+  deck_import_button: '덱 파일 선택',
+  deck_import_failed: '덱 파일을 읽지 못했습니다.',
+  deck_import_choose: '라인업에 넣을 덱을 선택하세요.',
+  deck_import_unnamed: '덱 {n}',
   deck_import_done: '{n}자리를 채웠습니다.',
-  deck_import_warnings: '넘어간 것 {n}건',
+  deck_import_warnings: '가져오기 확인 사항 {n}건',
   deck_import_training_found:
     '워크북에 포지션 훈련이 적혀 있습니다. 구단 전체에 걸리는 설정이라 다른 덱의 점수도 함께 움직입니다.',
   deck_import_training_apply: '포지션 훈련도 가져오기',

@@ -393,9 +393,10 @@ export function useDeckEditor(initial?: DeckDetail, training?: PositionTraining)
 
   const [importWarnings, setImportWarnings] = useState<DeckImportWarning[]>([]);
 
-  const [score, setScore] = useState<DeckScoreResponse | null>(initial?.score ?? null);
+  const [score, setScore] = useState<DeckScoreResponse | null>(null);
   const [scoredRequest, setScoredRequest] = useState<typeof toRequest | null>(null);
   const [scoring, setScoring] = useState(false);
+  const [scoreError, setScoreError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -668,11 +669,12 @@ export function useDeckEditor(initial?: DeckDetail, training?: PositionTraining)
     ],
   );
 
-  // 완성된 덱이면 편집하는 동안 점수를 미리 보여 준다. 저장하지 않는다.
+  // 구조가 유효한 라인업은 입력된 선수만 채점해 미리 보여 준다.
   const previewSeq = useRef(0);
   useEffect(() => {
     const seq = ++previewSeq.current;
-    if (!isComplete) {
+    setScoreError(null);
+    if (!isRosterValid) {
       setScore(null);
       setScoring(false);
       return;
@@ -686,14 +688,14 @@ export function useDeckEditor(initial?: DeckDetail, training?: PositionTraining)
           setScoredRequest(() => toRequest);
         }
       } catch (err) {
-        if (seq === previewSeq.current) setError(apiErrorMessage(err));
+        if (seq === previewSeq.current) setScoreError(apiErrorMessage(err));
       } finally {
         if (seq === previewSeq.current) setScoring(false);
       }
     };
     void run();
     return () => { previewSeq.current += 1; };
-  }, [isComplete, toRequest]);
+  }, [isRosterValid, toRequest]);
 
   const save = useCallback(
     async (deckId?: number): Promise<DeckDetail | null> => {
@@ -827,19 +829,19 @@ export function useDeckEditor(initial?: DeckDetail, training?: PositionTraining)
     lineupByBattingOrder,
     allSlots,
     pitcherSlots,
-    completedCount,
     brokenSlots,
     skillProblems,
     isComplete,
+    isRosterValid,
     canSave,
     coordination,
     chooseTier,
     clearTier,
     importWarnings,
     applyImport,
-    score,
-    currentScore: isComplete && scoredRequest === toRequest ? score : null,
+    currentScore: isRosterValid && scoredRequest === toRequest ? score : null,
     scoring,
+    scoreError,
     saving,
     error,
     setError,

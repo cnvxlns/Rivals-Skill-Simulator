@@ -433,12 +433,12 @@ export const strings = {
   deck_bullpen_tactic_chase_minimum: '추격조 2명 이상 배치 필요',
   deck_error_load: '라인업을 불러오지 못했습니다.',
   deck_error_save: '라인업을 저장하지 못했습니다.',
-  deck_score_roster_incomplete: '라인업이 아직 완성되지 않았습니다. 편집 탭에서 선수와 스킬을 확인해 주세요.',
+  deck_score_partial: '현재 라인업 합산 점수',
+  deck_rank_suffix: '위',
   deck_btn_fill_roster: '채우러 가기',
   deck_confirm_delete: '이 라인업을 삭제할까요?',
   deck_progress_prefix: '',
-  deck_progress_middle: ' / ',
-  deck_progress_suffix: '명 완료',
+  deck_scored_players_suffix: '명 점수 반영',
 
   /* ── 포지션 훈련(포훈) ── */
   deck_training_title: '포지션 훈련',

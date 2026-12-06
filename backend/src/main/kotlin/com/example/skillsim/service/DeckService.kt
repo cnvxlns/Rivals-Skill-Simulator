@@ -114,7 +114,7 @@ class DeckService private constructor(
             )
         return try {
             if (file.originalFilename.orEmpty().endsWith(".json", ignoreCase = true)) {
-                importer.importBundle(bytes)
+                importer.importJson(bytes)
             } else {
                 importer.import(bytes)
             }

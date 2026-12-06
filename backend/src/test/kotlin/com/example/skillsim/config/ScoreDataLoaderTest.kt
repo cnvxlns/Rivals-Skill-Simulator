@@ -23,6 +23,19 @@ class ScoreDataLoaderTest {
     private val loader = ScoreDataLoader(mock(ScoreSkillRepository::class.java))
 
     @Test
+    fun `all batter positions score up the middle at its eligible field positions and DH`() {
+        val repository = mock(ScoreSkillRepository::class.java)
+        `when`(repository.findAll()).thenReturn(readBundledScoreSkills().filter { it.skillKey == "M_007" })
+        val weights = listOf("파워", "정확", "주루", "수비", "구위", "변화").associateWith { 1.0 }
+        val service = ScoreService(repository, ScoreCalculator(), weights)
+
+        val all = service.buildScoreTable(ScoreTableRequest(position = "BATTER"), 0).tiers.single().entries
+        assertThat(all).extracting("variant").containsExactly("C·2B·SS·CF 배치", "DH 배치")
+        assertThat(all).extracting("score").containsExactly(42.0, 12.0)
+        assertThat(service.buildScoreTable(ScoreTableRequest(position = "1B"), 0).tiers).isEmpty()
+    }
+
+    @Test
     fun `black relief skills use the official seven levels and RP only scoring`() {
         val bundled = readBundledScoreSkills()
         val ids = listOf("BLACK_025", "BLACK_026", "BLACK_027")

@@ -238,6 +238,30 @@ class ScoreTableTest {
     }
 
     @Test
+    fun `모든 투수 포지션에서 중계 전용 스킬은 채점하고 공통 점수는 한 줄로 합친다`() {
+        val repository = mock(ScoreSkillRepository::class.java)
+        `when`(repository.findAll()).thenReturn(
+            listOf(
+                skillOf(
+                    "G_001", "중계 전용",
+                    ScoreEffect(stat = "구위", condition = "포지션_RP", values = "8"),
+                ).copy(position = "RP"),
+                skillOf(
+                    "G_002", "투수 공통",
+                    ScoreEffect(stat = "구위", condition = "ALWAYS", values = "4"),
+                ).copy(position = "PITCHER"),
+            ),
+        )
+        val service = ScoreService(repository, ScoreCalculator(), mapOf("구위" to 1.0))
+
+        val all = service.buildScoreTable(ScoreTableRequest(position = "PITCHER"), 0).tiers.single().entries
+        assertThat(all).extracting("variant").containsExactly("RP 배치", null)
+        assertThat(all).extracting("score").containsExactly(8.0, 4.0)
+        val starter = service.buildScoreTable(ScoreTableRequest(position = "SP"), 0).tiers.single().entries
+        assertThat(starter).extracting("skillId").containsExactly("G_002")
+    }
+
+    @Test
     fun `자리 조건 스킬은 카드 포지션 배치와 DH 배치로 나눈다`() {
         // HOF_016 강한 어깨. 외야 카드도 DH에 세울 수 있고, 그러면 외야 보너스를 잃는다.
         val repository = mock(ScoreSkillRepository::class.java)

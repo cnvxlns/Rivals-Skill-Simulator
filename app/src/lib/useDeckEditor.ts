@@ -783,7 +783,8 @@ export function useDeckEditor(initial?: DeckDetail, training?: PositionTraining)
         chaseTactic: draft.chaseTactic ?? prev.chaseTactic,
       });
     });
-    if (draft.deckScoreChoices?.length) {
+    const fullRoster = draft.players.length === LINEUP_SLOTS.length + BENCH_SLOTS.length + PITCHER_COUNT;
+    if (draft.deckScoreChoices && (fullRoster || draft.deckScoreChoices.length > 0)) {
       const seed: Record<string, DeckScoreChoice> = {};
       draft.deckScoreChoices.forEach((choice) => {
         seed[`${choice.ladder}:${choice.threshold}`] = choice;

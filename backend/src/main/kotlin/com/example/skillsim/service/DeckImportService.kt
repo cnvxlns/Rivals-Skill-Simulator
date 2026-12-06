@@ -17,7 +17,10 @@ import com.example.skillsim.service.xlsx.XlsxReader
 import com.fasterxml.jackson.core.JsonProcessingException
 import com.fasterxml.jackson.databind.DeserializationFeature
 import com.fasterxml.jackson.databind.JsonNode
-import com.fasterxml.jackson.databind.ObjectMapper
+import com.fasterxml.jackson.databind.MapperFeature
+import com.fasterxml.jackson.databind.json.JsonMapper
+import com.fasterxml.jackson.module.kotlin.KotlinFeature
+import com.fasterxml.jackson.module.kotlin.KotlinModule
 import org.springframework.stereotype.Service
 
 /**
@@ -60,20 +63,61 @@ class DeckImportService(
         )
     }
 
-    fun importBundle(bytes: ByteArray): DeckImportResponse {
+    fun importJson(bytes: ByteArray): DeckImportResponse {
         val root = try {
-            BUNDLE_READER.readTree(bytes)
+            JSON_MAPPER.readTree(bytes)
         } catch (ex: JsonProcessingException) {
             throw XlsxException("덱 JSON 파일을 읽을 수 없습니다.", ex)
         }
-        val decks = root.path("decks")
-        if (root.text("format") != "rivals-decks-bundle" || !decks.isArray || decks.isEmpty) {
-            throw XlsxException("내 덱 전체 내보내기 JSON 파일을 선택해 주세요.")
+        if (root.text("format") == "rivals-lineup-v1") return readExportedDeck(root)
+
+        val decks = when {
+            root.text("format") == "rivals-decks-bundle" ->
+                root.path("decks").takeIf { it.isArray && !it.isEmpty }?.toList()
+            root.isObject && !root.has("format") && !root.has("decks") && root.has("players") ->
+                listOf(root)
+            else -> null
         }
+            ?: throw XlsxException("덱 백업 또는 단일 덱 JSON 파일을 선택해 주세요.")
 
         val index = SkillNameIndex(scoreSkillRepository.findAll())
         val results = decks.mapIndexed { i, deck -> readBundleDeck(deck, i + 1, index) }
         return results.first().copy(otherDecks = results.drop(1))
+    }
+
+    /** 서비스에서 저장한 로스터는 원본 스킬 ID와 능력치 이름을 그대로 사용한다. */
+    private fun readExportedDeck(root: JsonNode): DeckImportResponse {
+        val deck = try {
+            JSON_MAPPER.treeToValue(root, DeckSaveRequest::class.java)
+        } catch (ex: JsonProcessingException) {
+            throw XlsxException("라인업 백업의 데이터 형식이 올바르지 않습니다.", ex)
+        }
+        if (deck.name.isNullOrBlank() || deck.name.length > 50) {
+            throw XlsxException("라인업 백업의 덱 이름을 읽을 수 없습니다.")
+        }
+        val starters = deck.starterCount
+        val closers = deck.closerCount
+        // 선발 다섯 명 고정 이전에 저장된 덱도 편집기에서 먼저 열 수 있다.
+        if (starters == null || starters !in 4..6 || closers == null || closers !in DeckRules.CLOSER_COUNT_RANGE) {
+            throw XlsxException("라인업 백업의 투수 구성을 읽을 수 없습니다.")
+        }
+        val relievers = DeckRules.relieverCountFor(starters, closers)
+        if (deck.relieverCount != null && deck.relieverCount != relievers) {
+            throw XlsxException("라인업 백업의 중계 인원이 투수 구성과 일치하지 않습니다.")
+        }
+        val expectedSlots = DeckRules.expectedSlots(starters, closers)
+        val players = deck.players.orEmpty()
+        if (players.size != expectedSlots.size || players.map { it.slot }.toSet() != expectedSlots.toSet() ||
+            players.any { it.cardGrade.isNullOrBlank() || it.skills == null }
+        ) {
+            throw XlsxException("라인업 백업의 선수 자리를 읽을 수 없습니다.")
+        }
+
+        return DeckImportResponse(
+            deck = deck.copy(positionTraining = null),
+            positionTraining = null,
+            warnings = emptyList(),
+        )
     }
 
     private fun readBundleDeck(node: JsonNode, number: Int, index: SkillNameIndex): DeckImportResponse {
@@ -531,7 +575,12 @@ class DeckImportService(
     }
 
     private companion object {
-        val BUNDLE_READER = ObjectMapper().reader().with(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
+        val JSON_MAPPER = JsonMapper.builder()
+            .addModule(KotlinModule.Builder().enable(KotlinFeature.StrictNullChecks).build())
+            .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
+            .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, DeserializationFeature.ACCEPT_FLOAT_AS_INT)
+            .disable(MapperFeature.ALLOW_COERCION_OF_SCALARS)
+            .build()
         const val LINEUP_SHEET = "라인업"
         const val STARTER_COUNT = 5
         const val CLOSER_COUNT = 1

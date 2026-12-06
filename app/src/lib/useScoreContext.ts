@@ -20,22 +20,14 @@ export const defaultValueForStat = (stat: string) =>
   DECK_STATS.includes(stat) ? DEFAULT_DECK_SCORE : DEFAULT_USER_STAT;
 
 /**
- * 계산기와 점수표가 공유하는 "선수 설정" 상태.
- *
- * 탭마다 별도 인스턴스를 갖는다. 한쪽에서 바꾼 값이 다른 탭에 튀면 혼란스럽기 때문이다.
- */
-/**
- * 세부 포지션 기본값.
- *
- * 비워두면 포지션 게이트가 걸린 스킬이 0점으로 빠져 표가 절반만 의미를 갖는다.
- * 목록의 첫 구체 포지션을 쓴다. 투수 옵션에는 C가 없으므로 SP다.
+ * 계산기의 세부 포지션 기본값. 목록의 첫 구체 포지션을 쓴다.
  */
 export const defaultSubPosition = (position: Position): SubPosition =>
   position === Position.PITCHER ? 'SP' : 'C';
 
 export function useScoreContext() {
   const [position, setPosition] = useState<Position>(Position.BATTER);
-  const [subPosition, setSubPosition] = useState<SubPosition | ''>(defaultSubPosition(Position.BATTER));
+  const [subPosition, setSubPosition] = useState<SubPosition>('ALL');
   // 타순을 비워 두면 점수표가 타순 조건 스킬을 발동하는 타순마다 나눠 보여 준다.
   // 평균 타순으로 뭉개지 않으므로 타순 조건 스킬이 눌리지 않는다.
   const [battingOrder, setBattingOrder] = useState<number | null>(null);
@@ -60,11 +52,8 @@ export function useScoreContext() {
   // 투수 옵션 목록(SP·RP·CP)에 없는 값이 선택돼 있는 상태가 된다.
   const changePosition = useCallback((next: Position) => {
     setPosition(next);
-    setSubPosition(defaultSubPosition(next));
+    setSubPosition('ALL');
   }, []);
-
-  /** 세부 포지션이 지정돼야 포지션 게이트 조건이 제대로 평가된다. */
-  const hasSpecificPosition = Boolean(subPosition) && subPosition !== 'ALL';
 
   return {
     position,
@@ -83,6 +72,5 @@ export function useScoreContext() {
     updateUserStat,
     resetUserStats,
     visibleStats,
-    hasSpecificPosition,
   };
 }

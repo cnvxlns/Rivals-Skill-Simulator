@@ -47,11 +47,15 @@ internal object ScoreTableVariants {
      *
      * @param keepInactive 스킬의 조건이 하나도 걸리지 않는 경우도 줄로 남길지.
      * @param tokenFree 토큰이 아니라 능력치로 가르는 묶음. 스킬마다 새로 만들어서 합칠 게 없다.
+     * @param alternativeTokens 같은 효과에서 하나만 충족하면 발동하는 토큰의 묶음.
+     * @param keepSingle 한 줄로 합쳐져도 그 줄의 확률표 보정을 적용할지.
      */
     private class Dimension(
         val cases: List<Case>,
         val keepInactive: Boolean = false,
         val tokenFree: Boolean = false,
+        val alternativeTokens: List<Set<String>> = emptyList(),
+        val keepSingle: Boolean = false,
         val label: (List<Int>) -> String,
     ) {
         val tokens: Set<String> = cases.flatMap { it.tokens.keys }.toSet()
@@ -101,7 +105,7 @@ internal object ScoreTableVariants {
     ): List<Variant> {
         val usedTokens = skill.effects.flatMap { conditionTokens(it.condition) }.toSet()
         val dimensions =
-            dimensions(position, skill.position, battingOrder, pitcherSlot, batHand, throwHand, probabilities) +
+            dimensions(position, skill, battingOrder, pitcherSlot, batHand, throwHand, probabilities) +
                 statDimensions(skill, level)
 
         var result = listOf(Variant(null, emptyMap()))
@@ -130,15 +134,16 @@ internal object ScoreTableVariants {
         if (used.isEmpty()) {
             return null
         }
+        val alternatives = dimension.alternativeTokens.ifEmpty { used.map(::setOf) }
         val grouped = dimension.cases.withIndex()
-            .groupBy { (_, case) -> used.associateWith { case.tokens.getValue(it) } }
-            .filterKeys { assignment -> dimension.keepInactive || assignment.values.any { it > 0.0 } }
+            .groupBy { (_, case) -> alternatives.map { tokens -> tokens.maxOf { case.tokens.getValue(it) } } }
+            .filterKeys { assignment -> dimension.keepInactive || assignment.any { it > 0.0 } }
             .values.toList()
         // 경우가 모두 한 줄로 합쳐지면 이 묶음은 스킬 점수를 가르지 않는다. 걸리는 경우만 남은
         // 타순 묶음은 예외다 — 그 한 줄이 "이 타순에서만 쓴다"는 정보다.
         return when {
             grouped.isEmpty() -> null
-            grouped.size == 1 && dimension.keepInactive -> null
+            grouped.size == 1 && dimension.keepInactive && !dimension.keepSingle -> null
             else -> grouped
         }
     }
@@ -148,7 +153,7 @@ internal object ScoreTableVariants {
      */
     private fun dimensions(
         position: String,
-        skillPosition: String?,
+        skill: ScoreSkill,
         battingOrder: Int?,
         pitcherSlot: Int?,
         batHand: Handedness?,
@@ -161,7 +166,7 @@ internal object ScoreTableVariants {
         }
         // DH 카드는 DH에만 선다.
         if (role == "BATTER" && position != "DH") {
-            add(placementDimension(position, skillPosition))
+            add(placementDimension(position, skill))
         }
         if (pitcherSlot == null) {
             when (role) {
@@ -204,24 +209,32 @@ internal object ScoreTableVariants {
     ) { slotsInCase -> "${rangeLabel(slotsInCase, 1)} $prefix" }
 
     /**
-     * 타자 카드가 설 수 있는 자리: 카드 포지션 그대로, 또는 DH. 세부 포지션 없이 `BATTER`로 오면
-     * 카드 포지션을 모르므로 그 줄의 자리 조건은 확률표처럼 모두 꺼져 있다(`DH 외 배치`).
-     *
-     * 다만 DH 전용 스킬(퓨어 히터 등)은 DH 카드에만 붙으므로 카드 포지션을 몰라도 DH에 선다.
-     * 그때는 DH 한 경우뿐이고, 걸리는 경우라 줄로 남아 `DH 배치`로 적힌다.
+     * 모든 타자 포지션을 볼 때는 스킬을 붙일 수 있는 카드의 수비 자리와 DH를 포함한다.
+     * 효과 하나에서 여러 포지션이 대안이면 하나라도 맞을 때 발동하므로 같은 결과를 한 줄로 합친다.
      */
-    private fun placementDimension(position: String, skillPosition: String?): Dimension {
-        val dh = Case(ScoreCalculator.positionGates("DH"))
-        if (position == "BATTER" && SkillRules.normalizePosition(skillPosition) == "DH") {
-            return Dimension(listOf(dh)) { "DH 배치" }
+    private fun placementDimension(position: String, skill: ScoreSkill): Dimension {
+        val fieldPositions = listOf("C", "1B", "2B", "3B", "SS", "LF", "CF", "RF")
+        val positions = if (position == "BATTER") {
+            fieldPositions.filter { SkillRules.matchesPosition(skill.position, it) } + "DH"
+        } else {
+            listOf(position, "DH")
         }
-        val cases = listOf(Case(ScoreCalculator.positionGates(position)), dh)
-        return Dimension(cases, keepInactive = true) { indices ->
-            when {
-                indices != listOf(0) -> "DH 배치"
-                position == "BATTER" -> "DH 외 배치"
-                else -> "$position 배치"
-            }
+        val cases = positions.map { Case(ScoreCalculator.positionGates(it)) }
+        if (position != "BATTER") {
+            return Dimension(cases, keepInactive = true) { indices -> "${positions[indices.first()]} 배치" }
+        }
+        val placementGates = cases.first().tokens.keys
+        val alternativeTokens = skill.effects.map { effect ->
+            conditionTokens(effect.condition).filter { it in placementGates }.toSet()
+        }.filter { it.isNotEmpty() }.distinct()
+        return Dimension(
+            cases,
+            keepInactive = positions.size > 1,
+            alternativeTokens = alternativeTokens,
+            keepSingle = true,
+        ) { indices ->
+            val group = indices.map { positions[it] }
+            if (group == fieldPositions) "DH 외 배치" else "${group.joinToString("·")} 배치"
         }
     }
 

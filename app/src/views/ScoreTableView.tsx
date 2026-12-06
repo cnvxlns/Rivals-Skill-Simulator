@@ -9,7 +9,6 @@ import { HorizontalTextScroll } from '../components/HorizontalTextScroll';
 import {
   ErrorState,
   GradeChip,
-  InfoBanner,
   LabeledDropdown,
   LinkAction,
   SearchInput,
@@ -72,9 +71,8 @@ export default function ScoreTableView() {
   const batterSubs: SubPosition[] = ['ALL', 'C', '1B', '2B', '3B', 'SS', 'LF', 'CF', 'RF', 'DH'];
   const subOptions = ctx.position === Position.PITCHER ? pitcherSubs : batterSubs;
 
-  // 세부 포지션이 없으면 백엔드에 범용 포지션을 넘긴다. 이때 DH를 뺀 포지션 게이트 스킬은 0점이 된다.
-  // 포지션은 카드의 포지션이다. 자리 조건 스킬은 백엔드가 그 자리 배치 / DH 배치 두 줄로 나눠 준다.
-  const requestPosition = ctx.hasSpecificPosition ? ctx.subPosition : ctx.position;
+  const requestPosition = ctx.subPosition === 'ALL' ? ctx.position : ctx.subPosition;
+  const hasPitcherSlot = requestPosition === 'SP' || requestPosition === 'RP';
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -84,7 +82,7 @@ export default function ScoreTableView() {
         {
           position: requestPosition,
           battingOrder: ctx.position === Position.BATTER ? ctx.battingOrder : undefined,
-          pitcherSlot: ctx.position === Position.PITCHER ? ctx.pitcherSlot : undefined,
+          pitcherSlot: hasPitcherSlot ? ctx.pitcherSlot : undefined,
           throwHand: ctx.position === Position.PITCHER ? ctx.throwHand : undefined,
           batHand: ctx.position === Position.BATTER ? ctx.batHand : undefined,
           userStats: ctx.userStats,
@@ -102,6 +100,7 @@ export default function ScoreTableView() {
     }
   }, [
     requestPosition,
+    hasPitcherSlot,
     ctx.position,
     ctx.battingOrder,
     ctx.pitcherSlot,
@@ -260,10 +259,10 @@ export default function ScoreTableView() {
             <View style={cell}>
               <LabeledDropdown
                 label={t('label_sub_position')}
-                selected={(ctx.subPosition || 'ALL') as SubPosition}
+                selected={ctx.subPosition}
                 options={subOptions}
                 optionLabel={(o) => (o === 'ALL' ? t('option_all_sub_positions') : o)}
-                onSelect={(o) => ctx.setSubPosition(o === 'ALL' ? '' : o)}
+                onSelect={ctx.setSubPosition}
               />
             </View>
             <View style={cell}>
@@ -306,7 +305,7 @@ export default function ScoreTableView() {
                 />
               </View>
             ) : null}
-            {ctx.position === Position.PITCHER && (ctx.subPosition === 'SP' || ctx.subPosition === 'RP') ? (
+            {hasPitcherSlot ? (
               <View style={cell}>
                 <LabeledDropdown
                   label={t('label_pitcher_slot')}
@@ -319,8 +318,6 @@ export default function ScoreTableView() {
             ) : null}
           </View>
         ) : null}
-
-        {!ctx.hasSpecificPosition ? <InfoBanner text={t('score_table_banner')} /> : null}
       </SectionCard>
 
       {/* ── 검색 ── */}

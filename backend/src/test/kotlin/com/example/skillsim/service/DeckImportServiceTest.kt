@@ -1,6 +1,8 @@
 package com.example.skillsim.service
 
 import com.example.skillsim.config.ScoreDataLoader
+import com.example.skillsim.dto.DeckScoreChoiceRequest
+import com.example.skillsim.enums.RelieverRole
 import com.example.skillsim.repository.InMemoryScoreSkillRepository
 import com.example.skillsim.service.xlsx.TestWorkbookBuilder
 import com.example.skillsim.service.xlsx.XlsxException
@@ -249,6 +251,63 @@ class DeckImportServiceTest {
 
         assertThat(result.deck.players).isEmpty()
         assertThat(result.warnings).anySatisfy { assertThat(it.code).isEqualTo("UNKNOWN_SLOT") }
+    }
+
+    @Test
+    fun `전체 덱 JSON에서 덱마다 독립된 라인업 초안을 만든다`() {
+        val result = service.importBundle(
+            """
+            {
+              "format": "rivals-decks-bundle",
+              "decks": [
+                {
+                  "name": "첫 덱",
+                  "players": [
+                    {"pos":"C","name":"포수","card":"","order":5,"skills":["[S0] 커맨더(투수버프X)"],
+                     "finalOv":[172,163,149],"base":["",80,""],"train":["",12,""],"year":"2025"},
+                    {"pos":"DH","name":"지명","card":"시그니처","order":5},
+                    {"pos":"SP1","name":"선발","card":"모먼트","order":"","finalOv":[160,170,""]},
+                    {"pos":"RP1","name":"중계","card":"모먼트","bullpenRole":"chasing"}
+                  ],
+                  "flags":{"10-team-R":true,"33-spec-L":true},
+                  "yearInputs":{"33":"2010"},
+                  "bullpenTactics":{"winning":"basic","chasing":"basic"}
+                },
+                {"name":"둘째 덱","players":[{"pos":"CF","name":"중견수","card":"모먼트","order":7}]}
+              ]
+            }
+            """.trimIndent().toByteArray(),
+        )
+
+        assertThat(result.deck.name).isEqualTo("첫 덱")
+        val (catcher, hitter, pitcher, reliever) = result.deck.players!!
+        assertThat(catcher.cardGrade).isEqualTo("MOMENT")
+        assertThat(catcher.battingOrder).isEqualTo(5)
+        assertThat(catcher.skills!!.single().option).isEqualTo("투수버프X")
+        assertThat(catcher.stats).containsEntry("선구", 149.0)
+        assertThat(catcher.trainingStats).containsOnlyKeys("정확")
+        assertThat(catcher.year).isEqualTo(2025)
+        assertThat(hitter.battingOrder).isEqualTo(1)
+        assertThat(pitcher.battingOrder).isNull()
+        assertThat(pitcher.stats).containsExactlyInAnyOrderEntriesOf(mapOf("변화" to 160.0, "구위" to 170.0))
+        assertThat(reliever.relieverRole).isEqualTo(RelieverRole.CHASE)
+        assertThat(result.deck.deckScoreChoices).containsExactly(
+            DeckScoreChoiceRequest("TEAM", 200, "RIGHT"),
+            DeckScoreChoiceRequest("SPECIAL", 615, "LEFT", 2010),
+        )
+        assertThat(result.warnings.map { it.code }).containsExactly("INFERRED_CARD", "ADJUSTED_BATTING_ORDER")
+        val second = result.otherDecks.single()
+        assertThat(second.deck.name).isEqualTo("둘째 덱")
+        assertThat(second.deck.players!!.single().slot).isEqualTo("CF")
+        assertThat(second.deck.deckScoreChoices).isEmpty()
+    }
+
+    @Test
+    fun `손상되었거나 비어 있는 JSON을 거절한다`() {
+        for (json in listOf("{", "{}", """{"format":"rivals-decks-bundle","decks":[]}""")) {
+            assertThatThrownBy { service.importBundle(json.toByteArray()) }
+                .isInstanceOf(XlsxException::class.java)
+        }
     }
 
     /**

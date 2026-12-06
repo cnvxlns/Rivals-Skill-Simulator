@@ -1,7 +1,7 @@
 package com.example.skillsim.dto
 
 /**
- * 워크북 업로드 결과.
+ * 라인업 파일 업로드 결과.
  *
  * **저장하지 않는다.** 화면이 덱 편집기에 그대로 부어 넣고, 사용자가 나머지를 채운 뒤
  * 저장 버튼을 누른다. 그래서 검증도 여기서 돌리지 않는다 — 워크북에는 18명뿐이라
@@ -16,6 +16,7 @@ data class DeckImportResponse(
     val deck: DeckSaveRequest,
     val positionTraining: PositionTrainingRequest?,
     val warnings: List<ImportWarning>,
+    val otherDecks: List<DeckImportResponse> = emptyList(),
 ) {
     /**
      * @param cell 문제가 된 워크북 셀. 사용자가 엑셀에서 바로 찾아갈 수 있게 한다.

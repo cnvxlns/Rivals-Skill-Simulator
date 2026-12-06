@@ -186,12 +186,12 @@ export async function fetchDeckRules(): Promise<DeckRules> {
 }
 
 /**
- * 덱 관리 워크북을 올려 편집기 초안을 받는다. 저장하지 않는다.
+ * 덱 관리 워크북이나 JSON 백업을 올려 편집기 초안을 받는다.
  *
  * Content-Type을 직접 지정하지 않는다. multipart는 경계 문자열(boundary)이 헤더에 들어가야
  * 하는데, 손으로 적으면 그 값이 빠져 서버가 본문을 가른다.
  */
-export async function importDeckWorkbook(file: Blob, fileName: string): Promise<DeckImportResponse> {
+export async function importDeckFile(file: Blob, fileName: string): Promise<DeckImportResponse> {
   const form = new FormData();
   form.append('file', file, fileName);
   const res = await api.post<DeckImportResponse>('/api/decks/import', form);

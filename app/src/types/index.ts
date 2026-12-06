@@ -413,11 +413,12 @@ export type DeckRuleEffect = {
   condition: string;
 };
 
-/** 워크북 업로드 결과. 저장하지 않고 편집기에 부어 넣는다. */
+/** 덱 파일 업로드 결과. 편집기 초안으로 적용한다. */
 export type DeckImportResponse = {
   deck: DeckSaveRequest;
   positionTraining?: PositionTraining | null;
   warnings: DeckImportWarning[];
+  otherDecks?: DeckImportResponse[];
 };
 
 export type DeckImportWarning = {

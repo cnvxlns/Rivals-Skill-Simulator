@@ -22,6 +22,14 @@
       "body_hash": "f6a24d667edf7f689065fe144444c31d84a489c0ddad0ef40d1d7dc86e009058",
       "request_fingerprint": "a0220f085fde40af24f08d990f0451097509a8105c68de336422bdf9fda1e643",
       "reason": "Manual review required: ['WORLD BASEBALL CLASSIC 하모니 (타자) and (투수) line-up national player count conditions (2 or more / 4 or more same country players) are unsupported.', 'Skill ladders for WBC skills state (6/7/8), (9/10/11), (5/5/5), (7/7/7), which do not follow standard 9-level patterns or have ambiguous level mappings.']"
+    },
+    "https://community.withhive.com/MLB9IRIVALS/ko/board/10/18709": {
+      "title": "[안내] 7차 HOF 특별 영입 선수 추가 Live 업데이트 (2026 19차 라이브 업데이트)",
+      "date": "2026-12-02 17:00:00",
+      "url": "https://community.withhive.com/MLB9IRIVALS/ko/board/10/18709",
+      "body_hash": "ee3fc6c0ad188e0c26334b1ff80167991ffea6ed9dc26e89cdc30f8ed14473fb",
+      "request_fingerprint": "7e1058e500ed7ad5111186a2f93f7758766b6c2b0f3e59207ee2a688965637d7",
+      "reason": "Manual review required: ['핸들바 히어로 description has a typo in values (1213) and contains team-wide buffs that are not fully supported in effects.']"
     }
   }
 }

@@ -7,11 +7,17 @@ import com.example.skillsim.dto.DeckScoreChoiceRequest
 import com.example.skillsim.dto.DeckSkillRequest
 import com.example.skillsim.dto.PositionTrainingRequest
 import com.example.skillsim.dto.SlotTrainingRequest
+import com.example.skillsim.enums.BullpenTactic
+import com.example.skillsim.enums.RelieverRole
 import com.example.skillsim.model.DeckScoreLadder
 import com.example.skillsim.model.ScoreSkill
 import com.example.skillsim.repository.ScoreSkillRepository
 import com.example.skillsim.service.xlsx.XlsxException
 import com.example.skillsim.service.xlsx.XlsxReader
+import com.fasterxml.jackson.core.JsonProcessingException
+import com.fasterxml.jackson.databind.DeserializationFeature
+import com.fasterxml.jackson.databind.JsonNode
+import com.fasterxml.jackson.databind.ObjectMapper
 import org.springframework.stereotype.Service
 
 /**
@@ -53,6 +59,220 @@ class DeckImportService(
             warnings = warnings,
         )
     }
+
+    fun importBundle(bytes: ByteArray): DeckImportResponse {
+        val root = try {
+            BUNDLE_READER.readTree(bytes)
+        } catch (ex: JsonProcessingException) {
+            throw XlsxException("덱 JSON 파일을 읽을 수 없습니다.", ex)
+        }
+        val decks = root.path("decks")
+        if (root.text("format") != "rivals-decks-bundle" || !decks.isArray || decks.isEmpty) {
+            throw XlsxException("내 덱 전체 내보내기 JSON 파일을 선택해 주세요.")
+        }
+
+        val index = SkillNameIndex(scoreSkillRepository.findAll())
+        val results = decks.mapIndexed { i, deck -> readBundleDeck(deck, i + 1, index) }
+        return results.first().copy(otherDecks = results.drop(1))
+    }
+
+    private fun readBundleDeck(node: JsonNode, number: Int, index: SkillNameIndex): DeckImportResponse {
+        val name = node.text("name").ifEmpty { "가져온 덱 $number" }
+        val rows = node.path("players")
+        if (!rows.isArray || rows.isEmpty || rows.any { !it.isObject }) {
+            throw XlsxException("덱 ${number}의 선수 목록을 읽을 수 없습니다.")
+        }
+
+        val warnings = mutableListOf<DeckImportResponse.ImportWarning>()
+        val closerCount = if (rows.any { it.text("pos").uppercase() == "CP2" }) 2 else CLOSER_COUNT
+        val expected = DeckRules.expectedSlots(STARTER_COUNT, closerCount).toSet()
+        val seen = mutableSetOf<String>()
+        val players = rows.mapNotNull { row ->
+            val slot = row.text("pos").uppercase()
+            when {
+                slot !in expected -> {
+                    warnings += warn(null, null, "UNKNOWN_SLOT", "자리 이름 '$slot'을 알 수 없어 건너뜁니다.")
+                    null
+                }
+                !seen.add(slot) -> {
+                    warnings += warn(null, slot, "DUPLICATE_SLOT", "중복된 $slot 자리는 첫 선수만 가져옵니다.")
+                    null
+                }
+                else -> readBundlePlayer(row, slot, index, warnings)
+            }
+        }
+        if (players.isEmpty()) throw XlsxException("덱 ${number}에서 가져올 수 있는 선수 자리가 없습니다.")
+        val tactics = node.path("bullpenTactics")
+        return DeckImportResponse(
+            deck = DeckSaveRequest(
+                name = name.take(50),
+                starterCount = STARTER_COUNT,
+                closerCount = closerCount,
+                players = normalizeBundleBattingOrders(players, warnings),
+                deckScoreChoices = readBundleChoices(node, warnings),
+                winTactic = readBundleTactic(tactics.text("winning"), "승리조", warnings),
+                chaseTactic = readBundleTactic(tactics.text("chasing"), "추격조", warnings),
+            ),
+            positionTraining = null,
+            warnings = warnings,
+        )
+    }
+
+    private fun readBundlePlayer(
+        row: JsonNode,
+        slot: String,
+        index: SkillNameIndex,
+        warnings: MutableList<DeckImportResponse.ImportWarning>,
+    ): DeckPlayerRequest {
+        val lineup = DeckRules.isLineup(slot)
+        val layout = if (DeckRules.isPitcher(slot)) PITCHER_LAYOUT else BATTER_LAYOUT
+        val skills = row.path("skills").takeIf { it.isArray }
+            ?.mapNotNull {
+                it.asText().trim().takeIf(String::isNotEmpty)?.let { text ->
+                    readSkill(text, null, slot, index, warnings)
+                }
+            }.orEmpty()
+        val cardText = row.text("card")
+        val card = WorkbookCards.parse(cardText)
+            ?: inferBundleCard(cardText, skills.map { it.first.cardType }.toSet(), slot, warnings)
+
+        fun growth(field: String, range: IntRange, label: String): Int? {
+            val text = row.text(field)
+            if (text.isEmpty()) return null
+            return text.toIntOrNull()?.takeIf { it in range } ?: run {
+                warnings += warn(null, slot, "INVALID_PLAYER_VALUE", "${slot}의 $label '$text'을(를) 비워 둡니다.")
+                null
+            }
+        }
+
+        return DeckPlayerRequest(
+            slot = slot,
+            playerName = row.text("name").take(30).ifEmpty { null },
+            cardGrade = card.first,
+            cardVariant = card.second,
+            skills = skills.map { it.second },
+            battingOrder = if (lineup) row.text("order").toIntOrNull() else null,
+            relieverRole = if (DeckRules.isReliever(slot)) {
+                readBundleRelieverRole(row.text("bullpenRole"), slot, warnings)
+            } else null,
+            stats = readBundleStats(row.path("finalOv"), layout.stats),
+            baseStats = readBundleStats(row.path("base"), layout.stats),
+            trainingStats = readBundleStats(row.path("train"), layout.stats),
+            specialTrainingStats = readBundleStats(row.path("spec"), layout.stats),
+            transcendenceLevel = growth("transLv", DeckScoreRules.TRANSCENDENCE_LEVELS, "초월 레벨"),
+            enhancementLevel = growth("enhLv", DeckScoreRules.ENHANCEMENT_LEVELS, "강화 레벨"),
+            year = growth("year", DeckScoreRules.CARD_YEARS, "카드 연도"),
+        )
+    }
+
+    private fun inferBundleCard(
+        cardText: String,
+        pools: Set<String>,
+        slot: String,
+        warnings: MutableList<DeckImportResponse.ImportWarning>,
+    ): Pair<String, String> {
+        val card = when (pools - "NORMAL") {
+            setOf("MOMENT") -> "MOMENT" to "NONE"
+            setOf("HOF") -> "HOF" to "NONE"
+            setOf("BLACK") -> "SIGNATURE_BLACK" to "NONE"
+            setOf("WBC", "BLACK") -> "SIGNATURE_BLACK" to "WBC"
+            setOf("WBC") -> "SIGNATURE" to "WBC"
+            else -> null
+        }
+        val reason = if (cardText.isEmpty()) "카드 정보가 없어" else "카드 '$cardText'을(를) 알 수 없어"
+        if (card != null) {
+            warnings += warn(null, slot, "INFERRED_CARD", "${slot}의 $reason 스킬에 맞춰 카드 등급을 설정했습니다.")
+            return card
+        }
+        warnings += warn(null, slot, "DEFAULT_CARD", "${slot}의 $reason 기본 카드 등급인 시그니처를 설정했습니다.")
+        return "SIGNATURE" to "NONE"
+    }
+
+    private fun readBundleRelieverRole(
+        value: String,
+        slot: String,
+        warnings: MutableList<DeckImportResponse.ImportWarning>,
+    ): RelieverRole? = when (value.lowercase()) {
+        "winning", "win" -> RelieverRole.WIN
+        "chasing", "chase" -> RelieverRole.CHASE
+        "long" -> RelieverRole.LONG
+        "" -> null
+        else -> {
+            warnings += warn(null, slot, "UNKNOWN_RELIEVER_ROLE", "${slot}의 보직 '$value'을(를) 읽지 못했습니다.")
+            null
+        }
+    }
+
+    private fun readBundleStats(values: JsonNode, stats: List<String>): Map<String, Double>? =
+        stats.mapIndexedNotNull { i, stat ->
+            values.path(i).asText().trim().toDoubleOrNull()
+                ?.takeIf { it.isFinite() && it >= 0.0 }
+                ?.let { stat to it }
+        }.toMap().ifEmpty { null }
+
+    private fun normalizeBundleBattingOrders(
+        players: List<DeckPlayerRequest>,
+        warnings: MutableList<DeckImportResponse.ImportWarning>,
+    ): List<DeckPlayerRequest> {
+        val used = mutableSetOf<Int>()
+        val valid = players.filter { player ->
+            val order = player.battingOrder
+            order != null && order in DeckRules.BATTING_ORDERS && used.add(order)
+        }.map { it.slot }.toSet()
+        val remaining = DeckRules.BATTING_ORDERS.filterNot(used::contains).iterator()
+        return players.map { player ->
+            if (player.slot !in DeckRules.LINEUP_SLOTS || player.slot in valid) return@map player
+            val order = remaining.next()
+            warnings += warn(null, player.slot, "ADJUSTED_BATTING_ORDER", "${player.slot}의 타순을 ${order}번으로 조정했습니다.")
+            player.copy(battingOrder = order)
+        }
+    }
+
+    private fun readBundleChoices(
+        node: JsonNode,
+        warnings: MutableList<DeckImportResponse.ImportWarning>,
+    ): List<DeckScoreChoiceRequest> {
+        val flags = node.path("flags")
+        return DeckScoreLadder.entries.flatMap { ladder ->
+            val key = if (ladder == DeckScoreLadder.TEAM) "team" else "spec"
+            DeckScoreRules.thresholdsOf(ladder).mapIndexedNotNull { index, threshold ->
+                val row = DECK_SCORE_ROWS.first + index
+                val left = flags.path("$row-$key-L").booleanValue()
+                val right = flags.path("$row-$key-R").booleanValue()
+                if (!left && !right) return@mapIndexedNotNull null
+                if (left && right) {
+                    warnings += warn(null, null, "BOTH_SIDES", "$ladder 덱 스코어 $threshold 칸의 좌를 씁니다.")
+                }
+                val decade = if (DeckScoreRules.isDecadeTier(ladder, threshold)) {
+                    node.path("yearInputs").text(row.toString()).toIntOrNull()
+                        ?.takeIf { it in DeckScoreRules.DECADE_YEARS } ?: run {
+                        warnings += warn(null, null, "MISSING_DECADE", "$ladder 덱 스코어 $threshold 칸의 연대가 없어 건너뜁니다.")
+                        return@mapIndexedNotNull null
+                    }
+                } else null
+                DeckScoreChoiceRequest(ladder.name, threshold, if (left) "LEFT" else "RIGHT", decade)
+            }
+        }
+    }
+
+    private fun readBundleTactic(
+        value: String,
+        label: String,
+        warnings: MutableList<DeckImportResponse.ImportWarning>,
+    ): BullpenTactic {
+        val tactic = when (value.lowercase()) {
+            "", "basic", "default" -> BullpenTactic.DEFAULT
+            "aggressive" -> BullpenTactic.AGGRESSIVE
+            "division" -> BullpenTactic.DIVISION.takeUnless { label == "추격조" }
+            else -> null
+        }
+        return tactic ?: run {
+            warnings += warn(null, null, "UNKNOWN_TACTIC", "$label 전술 '$value'을(를) 기본 전술로 설정했습니다.")
+            BullpenTactic.DEFAULT
+        }
+    }
+
+    private fun JsonNode.text(field: String): String = path(field).asText("").trim()
 
     /**
      * 우리가 아는 워크북인지 본다.
@@ -158,21 +378,31 @@ class DeckImportService(
         for (column in SKILL_COLUMNS) {
             val text = sheet.text(column, row)
             if (text.isEmpty()) continue
-            val parsed = WorkbookSkills.parse(text)
-            if (parsed == null) {
-                warnings += warn("$column$row", slot, "UNREADABLE_SKILL", "스킬 '$text'를 읽지 못했습니다.")
-                continue
-            }
-            val skill = index.find(parsed.name, DeckRules.isPitcher(slot))
-            if (skill == null) {
-                warnings += warn("$column$row", slot, "UNKNOWN_SKILL", "스킬 '${parsed.name}'이 목록에 없습니다.")
-                continue
-            }
-            val level = SkillRules.levelIndex(parsed.level, skill.cardType)
-                .coerceIn(1, SkillRules.maxLevel(skill))
-            out += DeckSkillRequest(skillId = skill.skillKey, level = level, option = parsed.option)
+            readSkill(text, "$column$row", slot, index, warnings)?.second?.let(out::add)
         }
         return out
+    }
+
+    private fun readSkill(
+        text: String,
+        cell: String?,
+        slot: String,
+        index: SkillNameIndex,
+        warnings: MutableList<DeckImportResponse.ImportWarning>,
+    ): Pair<ScoreSkill, DeckSkillRequest>? {
+        val parsed = WorkbookSkills.parse(text)
+        if (parsed == null) {
+            warnings += warn(cell, slot, "UNREADABLE_SKILL", "스킬 '$text'를 읽지 못했습니다.")
+            return null
+        }
+        val skill = index.find(parsed.name, DeckRules.isPitcher(slot))
+        if (skill == null) {
+            warnings += warn(cell, slot, "UNKNOWN_SKILL", "스킬 '${parsed.name}'이 목록에 없습니다.")
+            return null
+        }
+        val level = SkillRules.levelIndex(parsed.level, skill.cardType)
+            .coerceIn(1, SkillRules.maxLevel(skill))
+        return skill to DeckSkillRequest(skillId = skill.skillKey, level = level, option = parsed.option)
     }
 
     /**
@@ -301,6 +531,7 @@ class DeckImportService(
     }
 
     private companion object {
+        val BUNDLE_READER = ObjectMapper().reader().with(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
         const val LINEUP_SHEET = "라인업"
         const val STARTER_COUNT = 5
         const val CLOSER_COUNT = 1

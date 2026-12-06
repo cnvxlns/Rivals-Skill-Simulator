@@ -738,9 +738,9 @@ export function useDeckEditor(initial?: DeckDetail, training?: PositionTraining)
   }, []);
 
   /**
-   * 워크북에서 읽은 초안을 편집기에 붓는다.
+   * 파일에서 읽은 초안을 편집기에 붓는다.
    *
-   * 워크북에는 18명뿐이라 **덮어쓰는 자리만** 손댄다. 이미 채워 둔 나머지 자리는 그대로 둔다.
+   * 가져온 선수만 덮어쓴다. 타순이 겹치면 가져온 선수에게 우선권을 주고 나머지를 빈 타순으로 옮긴다.
    * 덱 이름은 비어 있을 때만 채운다 — 올린 사람이 이름을 이미 정했을 수 있다.
    */
   const applyImport = useCallback((draft: DeckSaveRequest, warnings: DeckImportWarning[]) => {
@@ -756,6 +756,23 @@ export function useDeckEditor(initial?: DeckDetail, training?: PositionTraining)
       const players = { ...prev.players };
       draft.players.forEach(({ slot, ...player }) => {
         players[slot] = { ...players[slot], ...player, slot };
+      });
+      const importedSlots = new Set(draft.players.map(({ slot }) => slot));
+      const importedOrders = new Set(LINEUP_SLOTS.flatMap((slot) => {
+        const order = players[slot]?.battingOrder;
+        return importedSlots.has(slot) && order != null ? [order] : [];
+      }));
+      const availableOrders = LINEUP_SLOTS.map((_, i) => i + 1)
+        .filter((order) => !importedOrders.has(order));
+      const displacedSlots = LINEUP_SLOTS.filter((slot) => {
+        if (importedSlots.has(slot)) return false;
+        const index = availableOrders.indexOf(players[slot]?.battingOrder ?? 0);
+        if (index < 0) return true;
+        availableOrders.splice(index, 1);
+        return false;
+      });
+      displacedSlots.forEach((slot, i) => {
+        players[slot] = { ...players[slot], battingOrder: availableOrders[i] };
       });
       return normalizeRoster({
         starterCount,

@@ -61,27 +61,35 @@ class DeckScoreService private constructor(
         includeBreakdown: Boolean = false,
         training: PositionTraining = PositionTraining.EMPTY,
     ): DeckScoreResponse {
-        val buff = CollectionBuff.of(roster.players.map { it.cardGrade })
+        val hasIncompletePlayer = roster.players.any { player ->
+            !DeckRules.isBench(player.slot) && player.skills.size != CardRules.slotCount(player.cardGrade)
+        }
+        val activeRoster = if (hasIncompletePlayer) {
+            roster.copy(players = roster.players.filter(::hasPlayerData))
+        } else {
+            roster
+        }
+        val buff = CollectionBuff.of(activeRoster.players.map { it.cardGrade })
         val statResolver = StatResolver(
             deckData.transcendence,
             deckData.enhancement,
             DeckScoreRewardCalculator(deckData.deckScoreRewards),
         )
-        val teamBuffs = TeamBuffResolver(deckData.teamBuffSkills, ::findSkill).resolve(roster, training)
+        val teamBuffs = TeamBuffResolver(deckData.teamBuffSkills, ::findSkill).resolve(activeRoster, training)
         val excelScores = ExcelSkillScores(deckData.excelSkillScores)
         val statScores = StatScoreCalculator(statWeights)
 
-        val relieverCounts = roster.players.filter { DeckRules.isReliever(it.slot) }
+        val relieverCounts = activeRoster.players.filter { DeckRules.isReliever(it.slot) }
             .mapNotNull { it.relieverRole }.groupingBy { it }.eachCount()
         val winCount = relieverCounts[RelieverRole.WIN] ?: 0
         val chaseCount = relieverCounts[RelieverRole.CHASE] ?: 0
 
-        val scored = roster.players.map { player ->
+        val scored = activeRoster.players.map { player ->
             if (DeckRules.isBench(player.slot)) return@map Scored(player)
 
             val pitcher = DeckRules.isPitcher(player.slot)
             val collectionBonus = buff.bonusFor(pitcher).toDouble()
-            val resolved = statResolver.resolve(player, roster, training, collectionBonus)
+            val resolved = statResolver.resolve(player, activeRoster, training, collectionBonus)
             val teamBuff = teamBuffs.forPlayer(player.slot)
             val tacticBonus = if (DeckRules.isReliever(player.slot)) {
                 DeckRules.bullpenTacticBonus(player.relieverRole, roster.winTactic, roster.chaseTactic, winCount, chaseCount)
@@ -102,7 +110,9 @@ class DeckScoreService private constructor(
         val parts = DeckPart.entries.map { part ->
             val inPart = scored.filter { DeckRules.partOf(it.player.slot) == part }
             val total = inPart.sumOf { it.finalScore }
-            val average = if (inPart.isEmpty()) 0.0 else total / inPart.size
+            // 빈 자리는 점수를 보태지 않지만, 파트 정원은 유지해야 한 선수가 파트 전체 점수를 받지 않는다.
+            val slotCount = roster.players.count { DeckRules.partOf(it.slot) == part }
+            val average = if (slotCount == 0) 0.0 else total / slotCount
             val weight = DeckRules.PART_WEIGHTS[part] ?: 0.0
             DeckScoreResponse.PartScore(
                 part = part.name,
@@ -138,6 +148,16 @@ class DeckScoreService private constructor(
             },
         )
     }
+
+    // 편집기가 비워 둔 슬롯에도 기본 카드 등급과 타순·등판 역할을 채워 전송한다.
+    private fun hasPlayerData(player: DeckPlayer): Boolean =
+        player.skills.isNotEmpty() || !player.playerName.isNullOrBlank() ||
+            player.cardGrade != "SIGNATURE" || player.cardVariant != CardRules.VARIANT_NONE ||
+            player.stats.isNotEmpty() || player.baseStats.isNotEmpty() ||
+            player.trainingStats.isNotEmpty() || player.specialTrainingStats.isNotEmpty() ||
+            player.throwHand != null || player.batHand != null || player.year != null ||
+            player.transcendenceLevel != null || player.enhancementLevel != null ||
+            (DeckRules.isBench(player.slot) && player.position != "BATTER")
 
     /** 선수 한 명의 채점 결과를 한 덩어리로 들고 다닌다. */
     private data class Scored(

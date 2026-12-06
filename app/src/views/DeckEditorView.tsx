@@ -127,6 +127,18 @@ export default function DeckEditorView({
   // 포지션 훈련은 덱이 아니라 구단에 붙는다. 덱 편집과 따로 읽고 쓰되 채점에는 함께 싣는다.
   const training = usePositionTraining(!!user);
   const editor = useDeckEditor(initial, training.training);
+  const score = editor.currentScore;
+  const rankedPlayers = (score?.players ?? [])
+    .filter(({ slot }) => !isBench(slot) && editor.allSlots.includes(slot))
+    .sort((a, b) => b.score - a.score);
+  const rankBySlot = new Map(rankedPlayers.map(({ slot }, index) => [slot, index + 1]));
+  const playerSubtitle = (player: DeckPlayer, showCardGrade: boolean) => {
+    const rank = rankBySlot.get(player.slot);
+    const pieces = [];
+    if (showCardGrade) pieces.push(cardLabel(player));
+    if (rank != null) pieces.push(`${rank}${t('deck_rank_suffix')}`);
+    return pieces.join(' · ') || undefined;
+  };
   // 덱 스코어 사다리와 카드별 성장 상한. 상수라 한 번만 받아 둔다.
   const [rules, setRules] = useState<DeckRules | null>(null);
   useEffect(() => {
@@ -287,10 +299,11 @@ export default function DeckEditorView({
     const done = isPlayerComplete(player);
     const accent = chipAccent(player);
     const name = player?.playerName?.trim();
+    const hasScore = rankBySlot.has(slot);
     return {
       slot,
-      name: name || (done ? cardLabel(player) : t('deck_slot_empty')),
-      subtitle: name && done ? cardLabel(player) : undefined,
+      name: name || (done || hasScore ? cardLabel(player) : t('deck_slot_empty')),
+      subtitle: playerSubtitle(player, !!name && (done || hasScore)),
       accent: accent?.hex,
       fill: accent?.soft,
       complete: done,
@@ -413,10 +426,12 @@ export default function DeckEditorView({
             rows={editor.lineupByBattingOrder.map((slot) => {
               const player = editor.players[slot];
               const done = isPlayerComplete(player);
+              const hasScore = rankBySlot.has(slot);
+              const name = player?.playerName?.trim();
               return {
                 slot,
-                title: player?.playerName?.trim() || (done ? cardLabel(player) : t('deck_slot_empty')),
-                subtitle: player?.playerName?.trim() && done ? cardLabel(player) : undefined,
+                title: name || (done || hasScore ? cardLabel(player) : t('deck_slot_empty')),
+                subtitle: playerSubtitle(player, !!name && (done || hasScore)),
                 done,
                 accent: chipAccent(player)?.hex,
               };
@@ -517,33 +532,29 @@ export default function DeckEditorView({
               title={t('deck_score_title')}
               style={width >= 1000 ? { flex: 1, minWidth: 0 } : undefined}
             >
-              {!editor.isComplete ? (
-                <View style={{ gap: spacing.md }}>
-                  <InfoBanner text={t('deck_score_roster_incomplete')} />
-                  <PrimaryActionButton
-                    text={t('deck_btn_fill_roster')}
-                    onPress={() => setSection('EDIT')}
-                  />
-                </View>
-              ) : editor.score ? (
-                <ScoreHero label={t('deck_score_title')} value={editor.score.total} />
+              {score ? (
+                <ScoreHero
+                  label={t(editor.isComplete ? 'deck_score_title' : 'deck_score_partial')}
+                  value={score.total}
+                />
               ) : editor.scoring ? (
                 <Text style={{ ...typography.body, color: colors.secondaryText }}>
                   {t('score_calculating')}
                 </Text>
-              ) : editor.error ? (
-                <InfoBanner text={editor.error} tone="error" />
+              ) : editor.scoreError ? (
+                <InfoBanner text={editor.scoreError} tone="error" />
+              ) : !editor.isRosterValid ? (
+                <PrimaryActionButton text={t('deck_btn_fill_roster')} onPress={() => setSection('EDIT')} />
               ) : null}
-              <Text style={{ ...typography.body, color: colors.secondaryText }}>
-                {editor.completedCount}
-                {t('deck_progress_middle')}
-                {editor.allSlots.length}
-                {t('deck_progress_suffix')}
-              </Text>
+              {score ? (
+                <Text style={{ ...typography.body, color: colors.secondaryText }}>
+                  {rankedPlayers.length}{t('deck_scored_players_suffix')}
+                </Text>
+              ) : null}
             </SectionCard>
             <View style={width >= 1000 ? { flex: 2, minWidth: 0 } : undefined}>
               <DeckPlayerRankingSection
-                players={editor.score?.players.filter(({ slot }) => editor.allSlots.includes(slot)) ?? []}
+                players={rankedPlayers}
                 onPress={(slot) => {
                   setSection('EDIT');
                   openPlayer(slot);
@@ -551,10 +562,10 @@ export default function DeckEditorView({
               />
             </View>
           </View>
-          {editor.score ? (
+          {score ? (
             <SectionCard title={t('deck_score_details')}>
               <View style={{ gap: spacing.xs }}>
-                {editor.score.parts.map((part) => (
+                {score.parts.map((part) => (
                   <View
                     key={part.part}
                     style={{ flexDirection: 'row', justifyContent: 'space-between' }}
@@ -580,7 +591,7 @@ export default function DeckEditorView({
                     {t('deck_score_stat')} · {t('deck_score_skill')}
                   </Text>
                   <Text style={{ ...typography.body, color: colors.onSurface }}>
-                    {editor.score.statTotal.toFixed(2)} · {editor.score.skillTotal.toFixed(2)}
+                    {score.statTotal.toFixed(2)} · {score.skillTotal.toFixed(2)}
                   </Text>
                 </View>
               </View>
@@ -599,12 +610,12 @@ export default function DeckEditorView({
                     {t('deck_buff_summary')}
                   </Text>
                   <Text style={{ ...typography.body, color: colors.accentValue }}>
-                    {t('deck_buff_batter')} +{editor.score.collectionBuff.batterBonus}
+                    {t('deck_buff_batter')} +{score.collectionBuff.batterBonus}
                     {'  '}
-                    {t('deck_buff_pitcher')} +{editor.score.collectionBuff.pitcherBonus}
+                    {t('deck_buff_pitcher')} +{score.collectionBuff.pitcherBonus}
                   </Text>
                 </View>
-                {editor.score.collectionBuff.families
+                {score.collectionBuff.families
                   .filter((family) => family.count > 0)
                   .map((family) => (
                     <View
@@ -624,7 +635,7 @@ export default function DeckEditorView({
               </View>
             </SectionCard>
           ) : null}
-          <DeckTeamBuffCard buffs={editor.score?.teamBuffs ?? []} />
+          <DeckTeamBuffCard buffs={score?.teamBuffs ?? []} />
         </>
       ) : null}
 
@@ -661,8 +672,8 @@ export default function DeckEditorView({
                 <LinkAction
                   text={t('deck_open_calculator')}
                   onPress={() => {
-                    const score = editor.currentScore?.players.find(({ slot }) => slot === selectedPlayer.slot);
-                    onOpenCalculator(lineupCalculatorInput(selectedPlayer, training.training, score));
+                    const playerScore = score?.players.find(({ slot }) => slot === selectedPlayer.slot);
+                    onOpenCalculator(lineupCalculatorInput(selectedPlayer, training.training, playerScore));
                   }}
                 />
               ) : null}

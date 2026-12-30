@@ -120,6 +120,7 @@ internal object ConditionScenario {
         gameStatePartition(probabilities)?.let(::add)
         previousBatterPartition(probabilities)?.let(::add)
         previousPlatePartition(probabilities)?.let(::add)
+        sameCountryPartition(probabilities)?.let(::add)
         val outTokens = (0..3).map { "처리아웃$it" }
         if (outTokens.all { it in probabilities }) {
             add(Partition(
@@ -193,6 +194,19 @@ internal object ConditionScenario {
             mapOf(
                 "직전타석출루실패" to setOf(0),
                 "직전타석홈런실패" to setOf(0, 1),
+            ),
+        )
+    }
+
+    /** 라인업의 같은 국가 선수 수 세 칸: 1명(본인뿐), 2~3명, 4명 이상. */
+    private fun sameCountryPartition(probabilities: Map<String, Double>): Partition? {
+        val two = probabilities["동일국가2명이상"] ?: return null
+        val four = probabilities["동일국가4명이상"] ?: return null
+        return Partition(
+            doubleArrayOf(1.0 - two, two - four, four),
+            mapOf(
+                "동일국가2명이상" to setOf(1, 2),
+                "동일국가4명이상" to setOf(2),
             ),
         )
     }

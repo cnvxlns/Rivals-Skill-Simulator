@@ -100,6 +100,17 @@ class ConditionScenarioTest {
     }
 
     @Test
+    fun `같은 국가 4명 이상은 2명 이상의 일부다`() {
+        val four = ScoreCalculator.conditionProbabilitiesForPosition("BATTER")
+        ConditionScenario.apply(four, "동일국가4명이상", active = true, role = "BATTER", battingOrder = 1)
+        assertThat(four).containsEntry("동일국가2명이상", 1.0)
+
+        val none = ScoreCalculator.conditionProbabilitiesForPosition("BATTER")
+        ConditionScenario.apply(none, "동일국가2명이상", active = false, role = "BATTER", battingOrder = 1)
+        assertThat(none).containsEntry("동일국가4명이상", 0.0)
+    }
+
+    @Test
     fun `묶이지 않은 조건은 자기 값만 바뀐다`() {
         val before = ScoreCalculator.conditionProbabilitiesForPosition("BATTER", 3)
         val after = forced("풀카운트", true)

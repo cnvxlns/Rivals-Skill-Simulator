@@ -673,6 +673,40 @@ class ScoreDataLoaderTest {
         }
     }
 
+    /** v4.08.00(9/18420)·v4.09.00(9/18867)·21차 Live(10/19000) 공지의 스킬. 가중치를 1로 두고 합계를 본다. */
+    @Test
+    fun `November and December notice skills score the announced values`() {
+        val skills = readBundledScoreSkills().associateBy { it.skillKey }
+        fun score(id: String, level: Int, position: String, order: Int? = null): Double {
+            val skill = skills.getValue(id)
+            return ScoreCalculator().calculate(
+                listOf(ScoreCalculator.Selection(skill, level)),
+                skill.effects.associate { it.stat to 1.0 },
+                ScoreCalculator.conditionProbabilitiesForPosition(position, order),
+            ).total
+        }
+
+        // 키스톤: 감소 4+4씩 두 스탯, 본인 6씩 세 스탯. 자리를 벗어나면 기본 감소만 남는다.
+        assertThat(score("M_050", 1, "2B")).isEqualTo(34.0)
+        assertThat(score("M_050", 1, "SS")).isEqualTo(34.0)
+        assertThat(score("M_050", 1, "DH")).isEqualTo(8.0)
+        // 디스럽터: 1번과 9번만 추가 증가. 주자 효과는 본인 타석에 걸리지 않는다.
+        for ((order, expected) in listOf(1 to 52.0, 2 to 20.0, 8 to 20.0, 9 to 52.0)) {
+            assertThat(score("M_051", 1, "CF", order)).isEqualTo(expected)
+        }
+        // 벌크 릴리버: 27 + 16 x 0.63 + 12 x 0.57.
+        assertThat(score("M_052", 1, "RP")).isEqualTo(43.92)
+
+        assertThat(score("WBC_017", 1, "2B")).isEqualTo(48.0)
+        assertThat(score("WBC_017", 3, "SS")).isEqualTo(60.0)
+        assertThat(score("WBC_017", 3, "CF")).isEqualTo(16.0)
+        assertThat(score("WBC_018", 1, "C")).isEqualTo(66.0)
+        assertThat(score("WBC_018", 1, "1B")).isEqualTo(12.0)
+        // 하모니: 국적 조건은 잠정값 0.5와 0.25.
+        assertThat(score("WBC_019", 1, "LF")).isEqualTo(24.75)
+        assertThat(score("WBC_020", 1, "SP")).isEqualTo(20.5)
+    }
+
     private fun readBundledScoreSkills(): List<ScoreSkill> =
         resourceReader("score_skills.csv").use { skillsReader ->
             resourceReader("score_effects.csv").use { effectsReader ->

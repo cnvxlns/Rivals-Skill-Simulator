@@ -392,7 +392,9 @@ class CommittedDataTest(unittest.TestCase):
         doubled = [
             (r["skill_id"], r["stat"])
             for r in rows
-            if (r["skill_id"], r["stat"], r["values"]) in effects
+            # 키스톤은 보유자와 파트너가 같은 값을 각자 받는다. 파트너 몫이라 두 번 세는 게 아니다.
+            if r["scope"] != "KEYSTONE_PARTNER"
+            and (r["skill_id"], r["stat"], r["values"]) in effects
         ]
         self.assertEqual(doubled, [], doubled)
 

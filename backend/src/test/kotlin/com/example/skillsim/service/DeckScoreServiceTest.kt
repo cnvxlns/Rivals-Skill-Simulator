@@ -228,6 +228,36 @@ class DeckScoreServiceTest {
     }
 
     @Test
+    fun `키스톤 보유자는 본인 몫을 스킬 점수로 받고 파트너는 팀 버프로 받는다`() {
+        val skills = DeckFixtures.repository(listOf(requireNotNull(csvRepository.findBySkillKey("M_050"))))
+        val weights = mapOf("파워" to 1.0, "정확" to 1.0, "수비" to 1.0)
+        val scoring = DeckScoreService(
+            skills,
+            ScoreService(skills, ScoreCalculator(), weights),
+            DeckDataLoader().apply { run() },
+            weights,
+        )
+        val validator = DeckFixtures.validator(skills, pools = listOf("NORMAL", "MOMENT"))
+        val result = scoring.score(validator.validate(DeckFixtures.deckRequest {
+            if (it.slot == "2B") {
+                it.copy(
+                    cardGrade = "MOMENT",
+                    skills = listOf(DeckSkillRequest(skillId = "M_050", level = 1)) + it.skills!!.drop(1),
+                )
+            } else {
+                it
+            }
+        }))
+
+        val holder = result.players.single { it.slot == "2B" }
+        assertThat(holder.perSkill.single { it.skillId == "M_050" }.score).isEqualTo(18.0)
+        assertThat(holder.teamBuff).isEmpty()
+        val partner = result.players.single { it.slot == "SS" }
+        assertThat(partner.teamBuff.associate { it.stat to it.amount })
+            .isEqualTo(mapOf("파워" to 6.0, "정확" to 6.0, "수비" to 6.0))
+    }
+
+    @Test
     fun `스킬 없는 후보도 컬렉션에 포함되고 후보 팀 버프는 주전에게 간다`() {
         val skills = DeckFixtures.repository(listOf(requireNotNull(csvRepository.findBySkillKey("HOF_012"))))
         val weights = mapOf("파워" to 1.1, "정확" to 0.9)

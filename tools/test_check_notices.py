@@ -130,6 +130,7 @@ class SkillExtractionTests(unittest.TestCase):
 
     def test_alias_matches_only_the_confirmed_spelling(self):
         self.assertEqual(notices._key("파워 피쳐"), notices._key("파워 피처"))
+        self.assertEqual(notices._key("레버리지 릴리퍼"), notices._key("레버리지 릴리버"))
         self.assertNotEqual(notices._key("파워 피쳐 II"), notices._key("파워 피처 II"))
 
 

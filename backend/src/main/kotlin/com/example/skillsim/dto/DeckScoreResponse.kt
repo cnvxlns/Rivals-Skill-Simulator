@@ -27,7 +27,7 @@ data class DeckScoreResponse(
     /**
      * 덱에서 유도한 팀 버프 한 건.
      *
-     * @param slot 이 버프를 주는 선수의 자리. @param scope `BATTER` / `PITCHER`.
+     * @param slot 이 버프를 주는 선수의 자리. @param scope `BATTER` / `PITCHER` / `KEYSTONE_PARTNER`.
      */
     data class TeamBuffInfo(
         val slot: String,

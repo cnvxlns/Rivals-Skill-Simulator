@@ -548,8 +548,8 @@ export type DeckTeamBuff = {
   skillId: string;
   skillName: string;
   level: number;
-  /** BATTER | PITCHER */
-  scope: string;
+  /** 받는 쪽. KEYSTONE_PARTNER는 2루수·유격수 가운데 보유자가 아닌 쪽이다. */
+  scope: 'BATTER' | 'PITCHER' | 'KEYSTONE_PARTNER';
   stats: DeckStatAmount[];
 };
 

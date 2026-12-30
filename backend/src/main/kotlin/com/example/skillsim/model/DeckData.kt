@@ -133,7 +133,11 @@ data class TeamBuffSkill(
      */
     val rawValues: String = values.joinToString("/"),
 ) {
-    enum class Scope { BATTER, PITCHER }
+    /**
+     * 받는 쪽. [KEYSTONE_PARTNER]는 2루수·유격수 가운데 보유자가 아닌 쪽 한 명이다. 보유자 본인의
+     * 몫은 `score_effects.csv`에 있고, 전체 버프와 달리 같은 스킬끼리 중첩된다.
+     */
+    enum class Scope { BATTER, PITCHER, KEYSTONE_PARTNER }
 
     /** 레벨이 사다리를 넘으면 마지막 값에서 멈춘다. `ScoreCalculator.valueAt`과 같은 규칙이다. */
     fun at(level: Int): Double {

@@ -95,7 +95,7 @@ REWARD_TARGET_SLOTS = frozenset(
      "SP1", "SP2", "SP3", "SP4", "SP5", "RP1", "RP2", "RP3", "CP1"]
 )
 
-TEAM_BUFF_SCOPES = frozenset(["BATTER", "PITCHER"])
+TEAM_BUFF_SCOPES = frozenset(["BATTER", "PITCHER", "KEYSTONE_PARTNER"])
 
 POSITIONS = frozenset(
     ["C", "1B", "2B", "3B", "SS", "LF", "CF", "RF", "DH", "IF", "OF"]

@@ -17,6 +17,12 @@ import { DeckTeamBuff } from '../types';
  * 대신 무엇이 왜 걸렸는지는 보여 준다. 포수 리드를 가진 선수를 벤치로 내리면 여기서
  * 사라지는 것이 곧 설명이다.
  */
+const SCOPE_LABEL_KEYS = {
+  BATTER: 'deck_team_buff_batters',
+  PITCHER: 'deck_team_buff_pitchers',
+  KEYSTONE_PARTNER: 'deck_team_buff_keystone_partner',
+} as const;
+
 export default function DeckTeamBuffCard({ buffs }: { buffs: DeckTeamBuff[] }) {
   const { t } = useTranslation();
   const { colors, spacing, typography } = useAppTheme();
@@ -40,7 +46,7 @@ export default function DeckTeamBuffCard({ buffs }: { buffs: DeckTeamBuff[] }) {
                 {buff.skillName}
               </Text>
               <Text style={{ ...typography.label, color: colors.secondaryText }}>
-                {buff.scope === 'BATTER' ? t('deck_team_buff_batters') : t('deck_team_buff_pitchers')}
+                {t(SCOPE_LABEL_KEYS[buff.scope])}
                 {' · '}
                 {buff.stats.map((stat) => `${stat.stat}+${stat.amount}`).join(' ')}
               </Text>

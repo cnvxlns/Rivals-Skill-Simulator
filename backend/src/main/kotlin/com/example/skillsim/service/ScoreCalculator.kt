@@ -81,6 +81,13 @@ private val PENDING_CONDITION_PROBABILITIES = mapOf(
     // 홈런(lambda)을 몰라 민감도가 크다(±2배): lambda=1.1 -> 0.04, 1.6 -> 0.06, 2.0 -> 0.12.
     // MLB 2024는 1.12라 0.04인데, 직전타자홈런과 달리 게임 쪽 추정(1.6)을 쓰고 있다.
     "상대팀홈런3" to 0.06,
+    // WBC 하모니의 "라인업에 자신과 동일한 국가 선수 N명 이상"(본인 포함). 덱에 국적 정보가 없어
+    // 실제로는 0 아니면 1인 값을 임의로 둔다. 4명 이상은 2명 이상의 부분 사건이라 더 낮다.
+    "동일국가2명이상" to 0.50,
+    "동일국가4명이상" to 0.25,
+    // 벌크 릴리버의 "팀의 2번째 투수로 등판". 27아웃에서 선발 17·마무리 3을 빼면 중계 몫은 7아웃,
+    // 등판당 4아웃이면 경기당 중계 등판이 1.75번이고 그중 한 번이 2번째 투수다(1 / 1.75).
+    "두번째투수등판" to 0.57,
 )
 
 /**
@@ -337,6 +344,7 @@ internal fun battingOrderProbabilities(battingOrder: Int): Map<String, Double> =
     "타순4_5" to gate(battingOrder in 4..5),
     "타순6_9" to gate(battingOrder in 6..9),
     "타순8_9" to gate(battingOrder in 8..9),
+    "타순1_9" to gate(battingOrder == 1 || battingOrder == 9),
     // "1, 2, 6, 7, 8, 9 타순" — 클린업(3~5번)만 빠진다.
     "타순1_2_6_7_8_9" to gate(battingOrder !in 3..5),
 )

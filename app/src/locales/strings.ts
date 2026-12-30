@@ -163,6 +163,9 @@ export const strings = {
   condition_two_strikes: '2스트라이크 상황일 때',
   condition_launch_angle_10_plus: '카드 평균 발사각이 10도 이상일 때. 카드 값을 받지 않아 절반으로 둔다 (잠정)',
   condition_launch_angle_14_minus: '카드 평균 발사각이 14도 이하일 때. 카드 값을 받지 않아 절반으로 둔다 (잠정)',
+  condition_same_country_2_plus: '라인업에 같은 국가 선수가 본인 포함 2명 이상일 때. 덱에 국적 정보가 없어 절반으로 둔다 (잠정)',
+  condition_same_country_4_plus: '라인업에 같은 국가 선수가 본인 포함 4명 이상일 때. 덱에 국적 정보가 없어 1/4로 둔다 (잠정)',
+  condition_second_pitcher: '팀의 2번째 투수로 등판할 때. 경기당 중계 등판 횟수로 근사 (잠정)',
   condition_batting_order_1: '1번 타자일 때',
   condition_batting_order_2: '2번 타자일 때',
   condition_batting_order_3: '3번 타자일 때',
@@ -172,6 +175,7 @@ export const strings = {
   condition_batting_order_4_5: '4~5번 타자일 때',
   condition_batting_order_6_9: '6~9번 타자일 때',
   condition_batting_order_8_9: '8~9번 타자일 때',
+  condition_batting_order_1_9: '1번 또는 9번 타자일 때',
   condition_batting_order_not_3_5: '1~2번 또는 6~9번 타자일 때',
   condition_opponent_batting_order_3_5: '상대 3~5번 타자를 상대할 때',
   condition_opponent_batting_order_6_9: '상대 6~9번 타자를 상대할 때',
@@ -491,6 +495,7 @@ export const strings = {
   deck_team_buff_none: '해당하는 스킬이 덱에 없습니다.',
   deck_team_buff_batters: '주전 타자 전체',
   deck_team_buff_pitchers: '투수 전체',
+  deck_team_buff_keystone_partner: '키스톤 파트너',
 
   /* ── 능력치와 점수 ── */
   deck_player_year: '연도',

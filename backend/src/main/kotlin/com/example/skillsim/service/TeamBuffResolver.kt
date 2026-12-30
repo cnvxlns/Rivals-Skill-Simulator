@@ -32,8 +32,17 @@ internal class TeamBuffResolver(
         val pitcher: Map<String, Double>,
         val sources: List<Source>,
         val timedBuffs: List<TimedBuff> = emptyList(),
+        /** 키스톤 파트너처럼 한 자리에만 걸리는 버프. */
+        val bySlot: Map<String, Map<String, Double>> = emptyMap(),
     ) {
         fun forPlayer(slot: String): Map<String, Double> {
+            val own = bySlot[slot] ?: return forScope(slot)
+            return forScope(slot).toMutableMap().apply {
+                own.forEach { (stat, amount) -> merge(stat, amount, Double::plus) }
+            }
+        }
+
+        private fun forScope(slot: String): Map<String, Double> {
             val scope = when {
                 DeckRules.isPitcher(slot) -> TeamBuffSkill.Scope.PITCHER
                 DeckRules.isLineup(slot) -> TeamBuffSkill.Scope.BATTER
@@ -83,6 +92,7 @@ internal class TeamBuffResolver(
         for (player in roster.players) {
             for (selection in player.skills) {
                 val buffs = teamBuffSkills[selection.skillId] ?: continue
+                if (buffs.all { it.scope == TeamBuffSkill.Scope.KEYSTONE_PARTNER }) continue
                 if (!givesFrom(player, buffs)) continue
                 val level = effectiveLevel(player, selection.skillId, selection.level, training)
                 val current = best[selection.skillId]
@@ -124,10 +134,41 @@ internal class TeamBuffResolver(
                 )
             }
         }
-        return Result(batter, pitcher, sources, timedBuffs)
+        val keystone = keystoneSources(roster, training)
+        val bySlot = keystone.associate { KEYSTONE_PARTNERS.getValue(it.slot) to it.stats }
+        return Result(batter, pitcher, sources + keystone, timedBuffs, bySlot)
+    }
+
+    /**
+     * 키스톤: 2루수와 유격수 둘 다 올린다("for both keystone players", 영문 공지 10/19001). 보유자 본인의
+     * 몫은 스킬 점수에 이미 있으므로 여기서는 상대 자리에만 준다. 둘 다 보유하면 서로 주고받아 중첩된다.
+     */
+    private fun keystoneSources(roster: DeckRoster, training: PositionTraining): List<Source> {
+        val slots = roster.players.mapTo(HashSet()) { it.slot }
+        return roster.players.flatMap { player ->
+            if (KEYSTONE_PARTNERS[player.slot] !in slots) return@flatMap emptyList()
+            player.skills.mapNotNull { selection ->
+                val buffs = teamBuffSkills[selection.skillId].orEmpty()
+                    .filter { it.scope == TeamBuffSkill.Scope.KEYSTONE_PARTNER }
+                if (buffs.isEmpty()) return@mapNotNull null
+                val level = effectiveLevel(player, selection.skillId, selection.level, training)
+                Source(
+                    slot = player.slot,
+                    skillId = selection.skillId,
+                    skillName = findSkill(selection.skillId)?.name ?: selection.skillId,
+                    level = level,
+                    scope = TeamBuffSkill.Scope.KEYSTONE_PARTNER,
+                    stats = buffs.associate { it.stat to it.at(level) * conditionFactor(it.condition, player) },
+                )
+            }
+        }
     }
 
     private val inningStart = Regex("[1-9]회이후")
+
+    private companion object {
+        val KEYSTONE_PARTNERS = mapOf("2B" to "SS", "SS" to "2B")
+    }
 
     private fun splitConditions(condition: String): Pair<List<String>, List<String>> =
         condition.split("+").map(String::trim).partition(inningStart::matches)

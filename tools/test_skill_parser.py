@@ -702,6 +702,17 @@ class SkillParserTest(unittest.TestCase):
             "상대 3, 4, 5 타순 상대 시 구위 능력치가 x 증가합니다": "상대타순3_4_5",
             "상대 6, 7, 8, 9 타순 상대 시 구위 능력치가 z 증가합니다": "상대타순6_9",
             "8, 9번 타순 배치 시 정확 능력치가 z 증가합니다": "타순8_9",
+            "1,9번 타순 배치 시 파워 능력치가 추가로 8 증가합니다": "타순1_9",
+        }
+        for sentence, expected in cases.items():
+            with self.subTest(sentence=sentence):
+                self.assertEqual(_condition_for(sentence), expected)
+
+    def test_lineup_country_and_second_pitcher_conditions(self):
+        cases = {
+            "라인업에 자신과 동일한 국가 선수를 2명 이상 배치 시 파워 능력치가 5 증가합니다": "동일국가2명이상",
+            "라인업에 자신과 동일한 국가 선수를 4명 이상 배치 시 파워 능력치가 추가로 7 증가합니다": "동일국가4명이상",
+            "자신이 팀의 2번째 투수로 등판할 경우 변화 능력치가 추가로 6 증가합니다": "두번째투수등판",
         }
         for sentence, expected in cases.items():
             with self.subTest(sentence=sentence):

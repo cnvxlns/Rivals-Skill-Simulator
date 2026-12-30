@@ -9,6 +9,7 @@ import com.example.skillsim.model.DeckPlayer
 import com.example.skillsim.model.DeckRoster
 import com.example.skillsim.model.PositionTraining
 import com.example.skillsim.model.ScoreSkill
+import com.example.skillsim.model.TeamBuffSkill
 import com.example.skillsim.repository.ScoreSkillRepository
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.http.HttpStatus
@@ -225,7 +226,8 @@ class DeckScoreService private constructor(
      */
     private fun withoutTeamBuffEffects(skill: ScoreSkill): ScoreSkill {
         val buffs = deckData.teamBuffSkills[skill.skillKey] ?: return skill
-        val keys = buffs.mapTo(HashSet()) { Triple(it.stat, it.condition, it.rawValues) }
+        // 키스톤의 파트너 몫은 보유자 본인 몫과 값이 같지만 받는 사람이 달라 빼면 안 된다.
+        val keys = buffs.filter { it.scope != TeamBuffSkill.Scope.KEYSTONE_PARTNER }.mapTo(HashSet()) { Triple(it.stat, it.condition, it.rawValues) }
         val kept = skill.effects.filterNot { Triple(it.stat, it.condition, it.values) in keys }
         if (kept.size == skill.effects.size) return skill
         return skill.copy(effects = kept.toMutableList())

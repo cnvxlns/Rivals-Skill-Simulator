@@ -188,7 +188,8 @@ class TeamBuffResolverTest {
         for ((skillId, buffs) in deckData.teamBuffSkills) {
             val own = skills.findBySkillKey(skillId)?.effects.orEmpty()
                 .map { Triple(it.stat, it.condition, it.values) }
-            for (buff in buffs) {
+            // 키스톤 파트너 몫은 보유자 몫과 값이 같아도 받는 사람이 다르다.
+            for (buff in buffs.filter { it.scope != TeamBuffSkill.Scope.KEYSTONE_PARTNER }) {
                 assertThat(own).describedAs(skillId).doesNotContain(Triple(buff.stat, buff.condition, buff.rawValues))
             }
         }
@@ -240,10 +241,37 @@ class TeamBuffResolverTest {
     }
 
     @Test
+    fun `키스톤은 상대 키스톤에게만 주고 둘 다 가지면 서로 받는다`() {
+        val six = mapOf("파워" to 6.0, "정확" to 6.0, "수비" to 6.0)
+
+        val one = resolver().resolve(
+            roster(player("2B", "M_050" to 1), player("SS"), player("CF")), PositionTraining.EMPTY,
+        )
+        assertThat(one.forPlayer("SS")).isEqualTo(six)
+        // 보유자 본인의 몫은 스킬 점수에 있다.
+        assertThat(one.forPlayer("2B")).isEmpty()
+        assertThat(one.forPlayer("CF")).isEmpty()
+        assertThat(one.sources.single().scope).isEqualTo(TeamBuffSkill.Scope.KEYSTONE_PARTNER)
+
+        val both = resolver().resolve(
+            roster(player("2B", "M_050" to 1), player("SS", "M_050" to 1)), PositionTraining.EMPTY,
+        )
+        assertThat(both.forPlayer("2B")).isEqualTo(six)
+        assertThat(both.forPlayer("SS")).isEqualTo(six)
+
+        val elsewhere = resolver().resolve(
+            roster(player("DH", "M_050" to 1), player("2B"), player("SS")), PositionTraining.EMPTY,
+        )
+        assertThat(elsewhere.sources).isEmpty()
+        assertThat(elsewhere.forPlayer("SS")).isEmpty()
+    }
+
+    @Test
     fun `팀 버프 표가 팀 전체 효과를 가진 스킬을 모두 덮는다`() {
         assertThat(deckData.teamBuffSkills.keys).containsExactlyInAnyOrder(
             "HOF_012", "HOF_031", "WBC_005", "WBC_011", "M_014", "G_027",
             "M_006", "M_026", "G_041", "HOF_003", "HOF_021", "BLACK_027", "HOF_052",
+            "M_050",
         )
         assertThat(deckData.teamBuffSkills.values.flatten())
             .allSatisfy { assertThat(it.scope).isIn(*TeamBuffSkill.Scope.entries.toTypedArray()) }
